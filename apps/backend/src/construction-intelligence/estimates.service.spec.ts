@@ -422,8 +422,11 @@ describe('EstimatesService with daily market rates', () => {
     const m2 = {
       latestQuoteAt: async () => null,
       currentRates: async () => [
-        { key: 'DOORS', label: 'Doors', unit: 'pc', rate: 16000, rate_date: today, carried_forward: false, age_days: 0, quote_id: 'q-doors' },
-        { key: 'ALUMINIUM_WINDOWS', label: 'Aluminium windows', unit: 'sqft', rate: 1000, rate_date: today, carried_forward: false, age_days: 0, quote_id: 'q-win' },
+        // Material and labour are quoted separately and added together: 14,500 + 1,500 = 16,000 per door.
+        { key: 'DOORS', label: 'Doors', unit: 'pc', rate: 14500, rate_date: today, carried_forward: false, age_days: 0, quote_id: 'q-doors' },
+        { key: 'DOOR_FITTING_LABOUR', label: 'Door fitting labour', unit: 'pc', rate: 1500, rate_date: today, carried_forward: false, age_days: 0, quote_id: 'q-doors-lab' },
+        { key: 'ALUMINIUM_WINDOWS', label: 'Aluminium windows', unit: 'sqft', rate: 850, rate_date: today, carried_forward: false, age_days: 0, quote_id: 'q-win' },
+        { key: 'ALUMINIUM_WINDOWS_LABOUR', label: 'Aluminium windows labour', unit: 'sqft', rate: 150, rate_date: today, carried_forward: false, age_days: 0, quote_id: 'q-win-lab' },
       ],
     };
     const r: any = await build(m2).getEstimate({ ...req, area: 12, area_unit: 'MARLA' });
@@ -433,6 +436,7 @@ describe('EstimatesService with daily market rates', () => {
     expect(doors.subtotal).toBe(256000);
     expect(win.quantity).toBe(440);
     expect(win.subtotal).toBe(440000);
+    expect(r.derived_from).toEqual(expect.arrayContaining(['q-doors', 'q-doors-lab', 'q-win', 'q-win-lab']));
   });
 
   it('prices electrical and plumbing rough-in per sq ft of covered area', async () => {

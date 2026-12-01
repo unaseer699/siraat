@@ -140,3 +140,44 @@ describe('material and labour are separate lines', () => {
     }
   });
 });
+
+import { effectiveMarketRates } from './market-rate-combine';
+
+describe('every supplied-and-fitted item has its own labour line', () => {
+  const q = (key: string, rate: number, date = '2026-12-02', age = 0) => ({ key, label: key, unit: 'x', rate, rate_date: date, carried_forward: age > 0, age_days: age, quote_id: `q-${key}` });
+
+  it('each item with a labourKey points at a real labour line', () => {
+    const keys = new Set(MARKET_RATE_ITEMS.map((i) => i.key));
+    const withLabour = MARKET_RATE_ITEMS.filter((i) => i.labourKey);
+    expect(withLabour.map((i) => i.key).sort()).toEqual(['ALUMINIUM_WINDOWS', 'DOORS', 'FALSE_CEILING', 'GATE', 'STAIR_RAILING', 'WINDOW_GRILLS']);
+    for (const i of withLabour) {
+      expect(keys.has(i.labourKey!)).toBe(true);
+      expect(MARKET_RATE_ITEMS.find((x) => x.key === i.labourKey)!.unit).toBe(i.unit);
+    }
+    for (const k of ['KITCHEN_CABINETS_LABOUR', 'WARDROBES_LABOUR']) expect(keys.has(k)).toBe(true);
+  });
+
+  it('prices material + labour together, keeps both quote ids and the older date', () => {
+    const out = effectiveMarketRates([q('DOORS', 9000, '2026-12-02'), q('DOOR_FITTING_LABOUR', 1500, '2026-12-01', 1)] as any);
+    const d = out.find((c) => c.key === 'DOORS')!;
+    expect(d.rate).toBe(10500);
+    expect(d.rate_date).toBe('2026-12-01');
+    expect(d.age_days).toBe(1);
+    expect(d.extra_quote_ids).toEqual(['q-DOOR_FITTING_LABOUR']);
+  });
+
+  it('leaves the item out until both parts exist, so it is never repriced from half a figure', () => {
+    expect(effectiveMarketRates([q('DOORS', 9000)] as any).some((c) => c.key === 'DOORS')).toBe(false);
+    expect(effectiveMarketRates([q('DOOR_FITTING_LABOUR', 1500)] as any).some((c) => c.key === 'DOORS')).toBe(false);
+  });
+
+  it('ignores an old complete-price quote so labour is never counted twice', () => {
+    const out = effectiveMarketRates([q('DOORS', 15000, '2026-11-20', 12), q('DOOR_FITTING_LABOUR', 1500)] as any);
+    expect(out.some((c) => c.key === 'DOORS')).toBe(false);
+  });
+
+  it('items without a labour pair pass through unchanged', () => {
+    const c = q('CEMENT', 1300);
+    expect(effectiveMarketRates([c] as any)).toEqual([c]);
+  });
+});

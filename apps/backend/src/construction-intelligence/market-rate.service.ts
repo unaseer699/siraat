@@ -15,6 +15,8 @@ export interface CurrentMarketRate {
   age_days: number;
   // FACT id of the quote this value comes from (derived_from for a carried one).
   quote_id: string;
+  // Other quotes a combined (material + labour) rate is built from.
+  extra_quote_ids?: string[];
 }
 
 export interface RateBaseline {

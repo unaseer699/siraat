@@ -6,6 +6,7 @@ import { ProjectLayoutEntity, LayoutFloor, LayoutExtras } from './entities/proje
 import { ConstructionProjectService } from './construction-project.service';
 import { MarketRateService, CurrentMarketRate } from './market-rate.service';
 import { MARKET_RATE_ITEMS, staleDaysFor } from './market-rate-catalog';
+import { effectiveMarketRates } from './market-rate-combine';
 
 export type FinishLevel = 'BASIC' | 'STANDARD' | 'PREMIUM';
 export const FINISH_LEVELS: FinishLevel[] = ['BASIC', 'STANDARD', 'PREMIUM'];
@@ -333,7 +334,7 @@ export class ProjectForecastService {
     let market: CurrentMarketRate[] = [];
     let baselines: Record<string, { rate: number | null }> = {};
     try {
-      market = (await this.marketRates?.currentRates()) ?? [];
+      market = effectiveMarketRates((await this.marketRates?.currentRates()) ?? []);
       baselines = (await this.marketRates?.baselines()) ?? {};
     } catch {
       market = [];

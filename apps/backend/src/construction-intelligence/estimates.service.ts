@@ -8,6 +8,7 @@ import { MaterialRateEntity } from './entities/material-rate.entity';
 import { computeMaterialRateIsStale } from './staleness';
 import { MarketRateService } from './market-rate.service';
 import { computeWholeHouse } from './whole-house-estimate';
+import { effectiveMarketRates } from './market-rate-combine';
 import {
   BOQ_ITEM_KEYS,
   BOQ_ITEM_LABELS,
@@ -74,7 +75,7 @@ export class EstimatesService {
     let baselines: Record<string, { rate: number | null }> = {};
     if (regional && this.marketRates) {
       try {
-        market = await this.marketRates.currentRates();
+        market = effectiveMarketRates(await this.marketRates.currentRates());
         baselines = await this.marketRates.baselines();
       } catch {
         market = [];
@@ -148,7 +149,7 @@ export class EstimatesService {
   // Their id is the market-rate quote FACT, which becomes a derived_from entry.
   private async dailyMarketRatesAsRates(city: string, areaSqft: number, req: BoqRequest): Promise<MaterialRateEntity[]> {
     try {
-      const current = (await this.marketRates?.currentRates()) ?? [];
+      const current = effectiveMarketRates((await this.marketRates?.currentRates()) ?? []);
       let baselines: Awaited<ReturnType<MarketRateService['baselines']>> = {};
       try {
         baselines = (await this.marketRates?.baselines()) ?? {};
@@ -156,7 +157,7 @@ export class EstimatesService {
         baselines = {};
       }
       const today = new Date().toISOString().slice(0, 10);
-      const toRate = (key: string, price: number, id: string, date: string, source: string): MaterialRateEntity => {
+      const toRate = (key: string, price: number, id: string, date: string, source: string, extraIds: string[] = []): MaterialRateEntity => {
         const item = DAILY_RATE_ITEMS[key];
         let unitPrice = price;
         // Paint material is quoted per sq ft of covered area; the BOQ counts
@@ -178,6 +179,8 @@ export class EstimatesService {
           recorded_date: date,
           record_type: 'FACT',
           is_stale: false,
+          // Other quotes a combined material + labour rate is built from.
+          extra_ids: extraIds,
         } as unknown as MaterialRateEntity;
       };
       const out: MaterialRateEntity[] = [];
@@ -185,7 +188,7 @@ export class EstimatesService {
       for (const c of current) {
         if (!(c.key in DAILY_RATE_ITEMS)) continue;
         quoted.add(c.key);
-        out.push(toRate(c.key, c.rate, c.quote_id, c.rate_date, 'Siraat daily market rates'));
+        out.push(toRate(c.key, c.rate, c.quote_id, c.rate_date, 'Siraat daily market rates', c.extra_quote_ids));
       }
       // No quote yet for an item: use the completed reference house's own rate
       // (clearly labelled) so the estimate is not left blank.
@@ -272,7 +275,7 @@ export class EstimatesService {
       const pricePerBoqUnit = Number(best.rate.price) / best.factor;
       const unitRate = round2(pricePerBoqUnit);
       const subtotal = round2(quantity * pricePerBoqUnit);
-      if (!String(best.rate.id).startsWith('reference:')) derivedFrom.push(best.rate.id);
+      if (!String(best.rate.id).startsWith('reference:')) derivedFrom.push(best.rate.id, ...((best.rate as unknown as { extra_ids?: string[] }).extra_ids ?? []));
       lineItems.push({
         item_key: key,
         item_name: itemName,

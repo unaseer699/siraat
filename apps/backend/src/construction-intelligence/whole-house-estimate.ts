@@ -112,7 +112,7 @@ export function computeWholeHouse(input: {
     const base = input.baselines[m.key]?.rate;
     if (!item || item.ref_cost <= 0 || !base) continue;
     ratios.set(m.key, clamp(m.rate / base));
-    quotes.push(m.quote_id);
+    quotes.push(m.quote_id, ...(m.extra_quote_ids ?? []));
   }
   const groups = GROUPS.map((g) => {
     const perSqft = (REFERENCE_GROUP_COST[g] ?? 0) / REFERENCE_AREA_SQFT;

@@ -15,6 +15,12 @@ export type RateStage = 'GREY' | 'FINISHING';
 
 export interface MarketRateItem {
   key: string;
+  // Items quoted as material and labour separately that also have a reference
+  // price for the finished, fitted item: the labour line that completes it, and
+  // the name of the combined price. Forecast and BOQ price these as
+  // material + labour (see market-rate-combine.ts).
+  labourKey?: string;
+  fullLabel?: string;
   cadence: RateCadence;
   stage: RateStage;
   label: string;
@@ -50,7 +56,7 @@ const RAW_ITEMS: RawItem[] = [
   // Priced per sq ft of covered area for the public BOQ estimate only (ref_cost 0: the forecast already prices these works through the items above).
   { key: 'ELECTRICAL_ROUGH_IN', label: 'Electrical rough-in', group: 'SERVICES', unit: 'sqft', aliases: ['electrical rough in', 'electric rough in', 'electrical roughin', 'electrical rough'], ref_cost: 0, ref_rate: 166.89 },
   { key: 'PLUMBING_ROUGH_IN', label: 'Plumbing rough-in', group: 'SERVICES', unit: 'sqft', aliases: ['plumbing rough in', 'plumbing roughin', 'plumbing rough'], ref_cost: 0, ref_rate: 143.42 },
-  { key: 'FALSE_CEILING', label: 'False ceiling', group: 'SERVICES', unit: 'sqft', aliases: ['false ceiling', 'ceiling', 'gypsum ceiling'], ref_cost: 245_000, ref_rate: null },
+  { key: 'FALSE_CEILING', labourKey: 'FALSE_CEILING_LABOUR', fullLabel: 'False ceiling (material + labour)', label: 'False ceiling (material only)', group: 'SERVICES', unit: 'sqft', aliases: ['false ceiling', 'ceiling', 'gypsum ceiling'], ref_cost: 245_000, ref_rate: null },
   // FINISHING
   { key: 'TILES', label: 'Tiles (floor & wall, material only)', group: 'FINISHING', unit: 'sqft', aliases: ['tiles', 'tile', 'floor tiles', 'tiles material', 'tiles floor wall', 'wall tiles'], ref_cost: 694_750, ref_rate: null },
   { key: 'CHIPS', label: 'Chips / mosaic (material only)', group: 'FINISHING', unit: 'sqft', aliases: ['chips', 'chip', 'mosaic', 'chips flooring'], ref_cost: 106_815, ref_rate: null },
@@ -61,16 +67,16 @@ const RAW_ITEMS: RawItem[] = [
   { key: 'MARBLE', label: 'Marble / granite (material only)', group: 'FINISHING', unit: 'sqft', aliases: ['marble', 'granite', 'marble granite'], ref_cost: 192_000, ref_rate: null },
   { key: 'MARBLE_LABOUR', label: 'Marble / granite labour', group: 'FINISHING', unit: 'sqft', aliases: ['marble labour', 'granite labour', 'marble labor', 'marble fixing', 'marble fixing labour', 'labour marble'], ref_cost: 0, ref_rate: null },
   { key: 'WOOD', label: 'Wood (material only)', group: 'FINISHING', unit: 'cft', aliases: ['wood', 'timber', 'kikar', 'deodar', 'lakri'], ref_cost: 546_200, ref_rate: null },
-  { key: 'DOORS', label: 'Doors', group: 'FINISHING', unit: 'pc', aliases: ['door', 'doors'], ref_cost: 245_000, ref_rate: 15_000 },
+  { key: 'DOORS', labourKey: 'DOOR_FITTING_LABOUR', fullLabel: 'Doors (material + labour)', label: 'Doors (material only)', group: 'FINISHING', unit: 'pc', aliases: ['door', 'doors'], ref_cost: 245_000, ref_rate: 15_000 },
   { key: 'SOIL_TEST', label: 'Soil test (per hole, 20 ft, with report)', group: 'SITE_OTHER', unit: 'lot', aliases: ['soil test', 'soil testing', 'soil test per hole'], ref_cost: 0, ref_rate: 9_000 },
   { key: 'WATER_BORING', label: 'Water boring (per ft)', group: 'SITE_OTHER', unit: 'rft', aliases: ['water boring', 'boring', 'tube well boring', 'boring per ft'], ref_cost: 0, ref_rate: 700 },
   { key: 'DOOR_HANDLE', label: 'Door handle (room door)', group: 'FINISHING', unit: 'pc', aliases: ['door handle', 'door handles', 'room door handle', 'handle'], ref_cost: 0, ref_rate: 1_300 },
   { key: 'MAIN_DOOR_HANDLE', label: 'Main door handle / lock', group: 'FINISHING', unit: 'pc', aliases: ['main door handle', 'main door handles', 'main door lock', 'main handle'], ref_cost: 0, ref_rate: 3_625 },
   { key: 'CARPENTER_LABOUR', label: 'Carpenter labour (wood work)', group: 'FINISHING', unit: 'sqft', aliases: ['carpenter labour', 'carpenter labor', 'wood labour', 'labour carpenter'], ref_cost: 130_000, ref_rate: null },
-  { key: 'ALUMINIUM_WINDOWS', label: 'Aluminium windows', group: 'FINISHING', unit: 'sqft', aliases: ['aluminium windows', 'aluminum windows', 'aluminium', 'aluminum', 'windows', 'window'], ref_cost: 462_000, ref_rate: 1_000 },
-  { key: 'GATE', label: 'Gate', group: 'FINISHING', unit: 'lot', aliases: ['gate', 'main gate', 'iron gate', 'steel gate'], ref_cost: 97_250, ref_rate: 97_250 },
-  { key: 'STAIR_RAILING', label: 'Stair railing', group: 'FINISHING', unit: 'lot', aliases: ['stair railing', 'stair grill', 'stairs railing', 'stair rail', 'stairs grill'], ref_cost: 60_000, ref_rate: 60_000 },
-  { key: 'WINDOW_GRILLS', label: 'Window iron grills (5 windows)', group: 'FINISHING', unit: 'lot', aliases: ['window grills', 'window grill', 'windows iron grill', 'iron grill', 'grill windows', '5 windows iron grill', 'window iron grills', 'window iron grills 5 windows'], ref_cost: 90_000, ref_rate: 90_000 },
+  { key: 'ALUMINIUM_WINDOWS', labourKey: 'ALUMINIUM_WINDOWS_LABOUR', fullLabel: 'Aluminium windows (material + labour)', label: 'Aluminium windows (material only)', group: 'FINISHING', unit: 'sqft', aliases: ['aluminium windows', 'aluminum windows', 'aluminium', 'aluminum', 'windows', 'window'], ref_cost: 462_000, ref_rate: 1_000 },
+  { key: 'GATE', labourKey: 'GATE_LABOUR', fullLabel: 'Gate (material + labour)', label: 'Gate (material only)', group: 'FINISHING', unit: 'lot', aliases: ['gate', 'main gate', 'iron gate', 'steel gate'], ref_cost: 97_250, ref_rate: 97_250 },
+  { key: 'STAIR_RAILING', labourKey: 'STAIR_RAILING_LABOUR', fullLabel: 'Stair railing (material + labour)', label: 'Stair railing (material only)', group: 'FINISHING', unit: 'lot', aliases: ['stair railing', 'stair grill', 'stairs railing', 'stair rail', 'stairs grill'], ref_cost: 60_000, ref_rate: 60_000 },
+  { key: 'WINDOW_GRILLS', labourKey: 'WINDOW_GRILLS_LABOUR', fullLabel: 'Window iron grills (material + labour)', label: 'Window iron grills, 5 windows (material only)', group: 'FINISHING', unit: 'lot', aliases: ['window grills', 'window grill', 'windows iron grill', 'iron grill', 'grill windows', '5 windows iron grill', 'window iron grills', 'window iron grills 5 windows'], ref_cost: 90_000, ref_rate: 90_000 },
   { key: 'STEEL_WORK', label: 'Steel work, other (chokhats, back grill)', group: 'FINISHING', unit: 'kg', aliases: ['steel work', 'iron work', 'welding', 'chokhat', 'chokhats', 'steel work other'], ref_cost: 157_152, ref_rate: null },
   { key: 'PAINT_LABOUR', label: 'Paint labour', group: 'FINISHING', unit: 'sqft', aliases: ['paint labour', 'painter labour', 'paint labor', 'labour paint', 'labour painter'], ref_cost: 150_000, ref_rate: null },
   { key: 'PAINT_MATERIAL', label: 'Paint material', group: 'FINISHING', unit: 'sqft', aliases: ['paint material', 'paint', 'paints', 'emulsion', 'paint materials'], ref_cost: 138_000, ref_rate: 51.11 },
@@ -88,10 +94,19 @@ const RAW_ITEMS: RawItem[] = [
   { key: 'TILE_ADHESIVE', label: 'Tile adhesive', group: 'FINISHING', unit: 'bag', aliases: ['tile adhesive', 'tiles adhesive', 'tile fix', 'tile glue', 'adhesive'], ref_cost: 0, ref_rate: null },
   { key: 'SWITCHES_SOCKETS', label: 'Switches & sockets (whole house)', group: 'SERVICES', unit: 'lot', aliases: ['switches', 'switches sockets', 'switch socket', 'sockets', 'electric fittings', 'electrical fittings'], ref_cost: 0, ref_rate: null },
   { key: 'LIGHTS_FANS', label: 'Lights & fans (whole house)', group: 'SERVICES', unit: 'lot', aliases: ['lights', 'lights fans', 'lights and fans', 'lighting', 'fans', 'light fittings'], ref_cost: 0, ref_rate: null },
-  { key: 'KITCHEN_CABINETS', label: 'Kitchen cabinets', group: 'FINISHING', unit: 'rft', aliases: ['kitchen cabinets', 'kitchen cabinet', 'kitchen woodwork', 'kitchen work', 'kitchen'], ref_cost: 0, ref_rate: null },
-  { key: 'WARDROBES', label: 'Wardrobes / cupboards', group: 'FINISHING', unit: 'sqft', aliases: ['wardrobes', 'wardrobe', 'cupboards', 'cupboard', 'almari'], ref_cost: 0, ref_rate: null },
+  { key: 'KITCHEN_CABINETS', label: 'Kitchen cabinets (material only)', group: 'FINISHING', unit: 'rft', aliases: ['kitchen cabinets', 'kitchen cabinet', 'kitchen woodwork', 'kitchen work', 'kitchen'], ref_cost: 0, ref_rate: null },
+  { key: 'WARDROBES', label: 'Wardrobes / cupboards (material only)', group: 'FINISHING', unit: 'sqft', aliases: ['wardrobes', 'wardrobe', 'cupboards', 'cupboard', 'almari'], ref_cost: 0, ref_rate: null },
   { key: 'GLASS', label: 'Glass (doors, partitions)', group: 'FINISHING', unit: 'sqft', aliases: ['glass', 'glass work', 'glazing', 'shisha'], ref_cost: 0, ref_rate: null },
   { key: 'WOOD_POLISH_LABOUR', label: 'Wood polish labour', group: 'FINISHING', unit: 'sqft', aliases: ['wood polish', 'wood polish labour', 'polish labour', 'polish'], ref_cost: 0, ref_rate: null },
+  // Labour for items that used to be one combined line. Always priced separately from the material.
+  { key: 'DOOR_FITTING_LABOUR', label: 'Door fitting labour', group: 'FINISHING', unit: 'pc', aliases: ['door fitting labour', 'door fitting', 'door labour', 'doors labour', 'door fixing', 'door fixing labour'], ref_cost: 0, ref_rate: null },
+  { key: 'ALUMINIUM_WINDOWS_LABOUR', label: 'Aluminium windows labour (fabrication & fitting)', group: 'FINISHING', unit: 'sqft', aliases: ['aluminium windows labour', 'aluminium window labour', 'aluminum windows labour', 'window labour', 'windows labour', 'aluminium labour', 'window fitting labour'], ref_cost: 0, ref_rate: null },
+  { key: 'GATE_LABOUR', label: 'Gate labour (fabrication & fitting)', group: 'FINISHING', unit: 'lot', aliases: ['gate labour', 'gate fabrication', 'gate fitting labour', 'main gate labour'], ref_cost: 0, ref_rate: null },
+  { key: 'STAIR_RAILING_LABOUR', label: 'Stair railing labour', group: 'FINISHING', unit: 'lot', aliases: ['stair railing labour', 'stair grill labour', 'stairs railing labour', 'railing labour'], ref_cost: 0, ref_rate: null },
+  { key: 'WINDOW_GRILLS_LABOUR', label: 'Window iron grills labour', group: 'FINISHING', unit: 'lot', aliases: ['window grills labour', 'window grill labour', 'iron grill labour', 'grills labour', 'window iron grills labour'], ref_cost: 0, ref_rate: null },
+  { key: 'FALSE_CEILING_LABOUR', label: 'False ceiling labour', group: 'SERVICES', unit: 'sqft', aliases: ['false ceiling labour', 'ceiling labour', 'false ceiling fitting', 'gypsum ceiling labour'], ref_cost: 0, ref_rate: null },
+  { key: 'KITCHEN_CABINETS_LABOUR', label: 'Kitchen cabinets labour', group: 'FINISHING', unit: 'rft', aliases: ['kitchen cabinets labour', 'kitchen cabinet labour', 'kitchen labour', 'kitchen work labour'], ref_cost: 0, ref_rate: null },
+  { key: 'WARDROBES_LABOUR', label: 'Wardrobes / cupboards labour', group: 'FINISHING', unit: 'sqft', aliases: ['wardrobes labour', 'wardrobe labour', 'cupboards labour', 'cupboard labour', 'almari labour'], ref_cost: 0, ref_rate: null },
   // Material and labour are always separate lines. Elevation (front facade) tile is its own pair because
   // both its tile price and its fixing labour differ from floor and wall tile.
 ];
@@ -131,6 +146,14 @@ const PLAN: Record<string, { cadence: RateCadence; stage: RateStage }> = {
   CHIPS: { cadence: 'WEEKLY', stage: 'FINISHING' },
   TILE_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
   TILE_ADHESIVE: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  DOOR_FITTING_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  ALUMINIUM_WINDOWS_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  GATE_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  STAIR_RAILING_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  WINDOW_GRILLS_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  FALSE_CEILING_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  KITCHEN_CABINETS_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  WARDROBES_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
   ELEVATION_TILES: { cadence: 'WEEKLY', stage: 'FINISHING' },
   ELEVATION_TILE_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
   CHIPS_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
