@@ -16,6 +16,8 @@ import {
   searchContractorsByName,
   searchSuppliers,
   EXPENSE_UNIT_OPTIONS,
+  expenseUnitLabel,
+  sqftEquivalent,
   type ProjectWithSectionsAndExpenses,
   type ExpenseResult,
   type ExpenseStatus,
@@ -55,9 +57,10 @@ function formatPKR(n: number): string {
 function formatQtyRateBreakdown(expense: ExpenseResult): string | null {
   if (expense.quantity == null) return null;
   const qty = expense.quantity.toLocaleString();
-  const unitLabel = expense.unit ? ` ${expense.unit}` : '';
-  if (expense.rate == null) return `${qty}${unitLabel}`;
-  return `${qty}${unitLabel} × Rs ${expense.rate.toLocaleString()} = ${formatPKR(Math.abs(expense.amount))}`;
+  const unitLabel = expense.unit ? ` ${expenseUnitLabel(expense.unit)}` : '';
+  const sqft = sqftEquivalent(expense.quantity, expense.unit);
+  if (expense.rate == null) return `${qty}${unitLabel}${sqft}`;
+  return `${qty}${unitLabel}${sqft} × Rs ${expense.rate.toLocaleString()} = ${formatPKR(Math.abs(expense.amount))}`;
 }
 
 function tradeLabel(value: string): string {
@@ -511,7 +514,7 @@ function ExpenseForm({
             <option value="">—</option>
             {EXPENSE_UNIT_OPTIONS.map((u) => (
               <option key={u} value={u}>
-                {u}
+                {expenseUnitLabel(u)}
               </option>
             ))}
           </select>
@@ -531,7 +534,7 @@ function ExpenseForm({
       {bothQtyRatePresent && (
         <p style={{ fontSize: '12px', color: 'var(--muted)', margin: 0 }}>
           Amount computed: {draft.quantity}
-          {draft.unit ? ` ${draft.unit}` : ''} × Rs {draft.rate} = {formatPKR(computedAmount!)} — the server
+          {draft.unit ? ` ${expenseUnitLabel(draft.unit)}` : ''}{sqftEquivalent(draft.quantity, draft.unit)} × Rs {draft.rate} = {formatPKR(computedAmount!)} — the server
           recalculates this on save, not the preview shown here.
         </p>
       )}

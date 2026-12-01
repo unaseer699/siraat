@@ -4,6 +4,7 @@ import {
   WhatsappConfirmationService,
   CONFIRMATION_WHITELIST,
   isConfirmationReply,
+  mapToExpenseUnit,
 } from './whatsapp-confirmation.service';
 import { WhatsappAiClient } from './whatsapp-ai.client';
 import { WhatsappOutboundClient } from './whatsapp-outbound.client';
@@ -714,5 +715,15 @@ describe('WhatsappConfirmationService', () => {
       // The correction itself still landed even though the reply couldn't be sent.
       expect(draftUpdateMock).toHaveBeenCalledWith({ id: draft.id }, expect.objectContaining({ parsed_quantity: 60 }));
     });
+  });
+});
+
+describe('tile quantities in meters', () => {
+  it.each(['meter', 'meters', 'metre', 'sqm', 'Meter'])('"%s" maps to the meter (SQM) unit', (raw) => {
+    expect(mapToExpenseUnit(raw)).toBe('SQM');
+  });
+  it('other units are unchanged', () => {
+    expect(mapToExpenseUnit('sft')).toBe('SFT');
+    expect(mapToExpenseUnit('bags')).toBe('BAG');
   });
 });

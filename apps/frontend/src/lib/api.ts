@@ -1124,8 +1124,19 @@ export type ExpenseStatus = 'ACTIVE' | 'CORRECTED' | 'VOID';
 
 // EXPENSE QUANTITY/RATE Chunk 2 — closed enum, no free-text, matches the
 // backend's EXPENSE_UNITS exactly (admin.controller.ts).
-export type ExpenseUnit = 'PCS' | 'KG' | 'TON' | 'BAG' | 'CFT' | 'SFT' | 'RFT' | 'LTR';
-export const EXPENSE_UNIT_OPTIONS: ExpenseUnit[] = ['PCS', 'KG', 'TON', 'BAG', 'CFT', 'SFT', 'RFT', 'LTR'];
+export type ExpenseUnit = 'PCS' | 'KG' | 'TON' | 'BAG' | 'CFT' | 'SFT' | 'SQM' | 'RFT' | 'LTR';
+export const EXPENSE_UNIT_OPTIONS: ExpenseUnit[] = ['PCS', 'KG', 'TON', 'BAG', 'CFT', 'SFT', 'SQM', 'RFT', 'LTR'];
+// SQM is shown as METER: tiles are bought by the meter (square metre).
+export const SQFT_PER_SQM = 10.7639;
+export function expenseUnitLabel(u: string): string {
+  return u === 'SQM' ? 'METER' : u;
+}
+// "= 2,152.78 sq ft" for a quantity in meters; '' for any other unit.
+export function sqftEquivalent(quantity: number | string | null | undefined, unit: string | null | undefined): string {
+  const q = Number(quantity);
+  if (unit !== 'SQM' || !Number.isFinite(q) || q <= 0) return '';
+  return ` (= ${(Math.round(q * SQFT_PER_SQM * 100) / 100).toLocaleString()} sq ft)`;
+}
 
 // WHATSAPP EXPENSE BADGE — Frontend. Matches the backend's ExpenseSource
 // (construction-intelligence/entities/project-expense.entity.ts) exactly —

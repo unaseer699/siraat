@@ -452,7 +452,7 @@ type CreateSectionBody = z.infer<typeof CreateSectionBodySchema>;
 // source of truth, no duplicated validation between layers). unit is a
 // closed enum, never free-text.
 
-const EXPENSE_UNITS = ['PCS', 'KG', 'TON', 'BAG', 'CFT', 'SFT', 'RFT', 'LTR'] as const;
+const EXPENSE_UNITS = ['PCS', 'KG', 'TON', 'BAG', 'CFT', 'SFT', 'SQM', 'RFT', 'LTR'] as const;
 
 // WHATSAPP INTEGRATION Phase 5 — DASHBOARD WIRING. Accepted here mainly so
 // this schema stays the single shape createExpense/editExpense accept —

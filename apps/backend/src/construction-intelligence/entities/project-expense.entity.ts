@@ -10,7 +10,10 @@ export type ExpenseKindValue = 'MATERIAL' | 'LABOUR' | 'FEE' | 'OTHER';
 
 // EXPENSE QUANTITY/RATE Chunk 1 — enum, not free-text, same discipline
 // TradeCategory/MaterialCategory already follow elsewhere in this schema.
-export type ExpenseUnit = 'PCS' | 'KG' | 'TON' | 'BAG' | 'CFT' | 'SFT' | 'RFT' | 'LTR';
+// SQM is a square metre, shown to users as "meter" (tiles are bought by the meter).
+// Its quantity converts to sq ft at 10.7639 sq ft per square metre.
+export const SQFT_PER_SQM = 10.7639;
+export type ExpenseUnit = 'PCS' | 'KG' | 'TON' | 'BAG' | 'CFT' | 'SFT' | 'SQM' | 'RFT' | 'LTR';
 
 // PROJECT COST TRACKER Chunk 1 — a single dated line item within a
 // ProjectSection (e.g. one Wood Work invoice). IMMUTABLE — the one hard rule
