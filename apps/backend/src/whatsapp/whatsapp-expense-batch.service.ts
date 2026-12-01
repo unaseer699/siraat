@@ -1,3 +1,4 @@
+import { hintCategory, inferQuantity } from './expense-category-hints';
 import { WhatsappSelfServeService } from './whatsapp-self-serve.service';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -149,16 +150,22 @@ export class WhatsappExpenseBatchService {
         if (rule && /\bcement\b/i.test(l.description) && !/labou?r|mason|mistri/i.test(l.description) && rule.category !== 'CEMENT') {
           rule = null;
         }
+        // The reader's pick wins unless it gave nothing or only "Miscellaneous"; then
+        // plain-word rules fill the gap so bricks, refreshment, chokhats and the
+        // like do not end up in Miscellaneous.
+        const ai = l.trade_category && l.trade_category !== 'MISCELLANEOUS' ? l.trade_category : null;
+        const hint = hintCategory(l.description);
+        const inferred = l.quantity == null ? inferQuantity(l.description) : null;
         lines.push({
           date: l.date ?? fallbackDate,
           description: l.description,
           amount: l.amount,
-          quantity: l.quantity,
-          unit: l.unit,
+          quantity: l.quantity ?? inferred?.quantity ?? null,
+          unit: l.quantity == null && inferred ? inferred.unit : l.unit,
           vendor: l.vendor?.trim() || 'Not specified',
           paid_by: l.paid_by,
-          trade_category: rule?.category ?? l.trade_category ?? (/\bcement\b/i.test(l.description) ? 'CEMENT' : 'MISCELLANEOUS'),
-          kind: rule?.kind ?? l.kind,
+          trade_category: rule?.category ?? ai ?? hint?.category ?? l.trade_category ?? 'MISCELLANEOUS',
+          kind: rule?.kind ?? l.kind ?? hint?.kind ?? null,
           raw_line: l.raw_line,
         });
       }
