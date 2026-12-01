@@ -4,6 +4,8 @@ export interface ParsedRateLine {
   item: MarketRateItem;
   rate: number; // normalised to the catalog unit
   raw: string;
+  // Set when the rate was converted from another unit, e.g. "2,000/sqm".
+  entered?: string;
 }
 
 export interface ParsedRateMessage {
@@ -110,14 +112,19 @@ export function parseMarketRateMessage(text: string): ParsedMarketRate {
     }
     let rate = Number(m[2].replace(/,/g, ''));
     const unitRaw = (m[3] ?? '').trim();
-    const unit = unitRaw ? normaliseUnit(unitRaw) : null;
+    // A line with no unit uses the item's usual quote unit (tiles: per sq metre).
+    const unit = unitRaw ? normaliseUnit(unitRaw) : (item.quoteUnit ?? null);
+    let entered: string | undefined;
     if (unitRaw && unit === null) {
       rejected.push({ raw: rawLine, reason: `Unit "${unitRaw}" not recognised; ${item.label} is priced per ${item.unit}` });
       continue;
     }
     if (unit === 'ton' && item.unit === 'kg') rate = rate / 1000;
     // Tiles and other area items are often quoted per square metre; stored per sq ft.
-    else if ((unit === 'sqm' || unit === 'meter') && item.unit === 'sqft') rate = rate / SQFT_PER_SQM;
+    else if ((unit === 'sqm' || unit === 'meter') && item.unit === 'sqft') {
+      entered = `${Number(m[2].replace(/,/g, '')).toLocaleString('en-US')}/sqm`;
+      rate = rate / SQFT_PER_SQM;
+    }
     else if (unit === 'meter' && item.unit === 'rft') rate = rate / FT_PER_METRE;
     else if (unit && unit !== item.unit) {
       rejected.push({ raw: rawLine, reason: `${item.label} is priced per ${item.unit}, not per ${unitRaw}` });
@@ -139,7 +146,7 @@ export function parseMarketRateMessage(text: string): ParsedMarketRate {
       continue;
     }
     seen.add(item.key);
-    parsed.push({ item, rate: Math.round(rate * 100) / 100, raw: rawLine });
+    parsed.push({ item, rate: Math.round(rate * 100) / 100, raw: rawLine, ...(entered ? { entered } : {}) });
   }
   return { rate_date, lines: parsed, rejected };
 }

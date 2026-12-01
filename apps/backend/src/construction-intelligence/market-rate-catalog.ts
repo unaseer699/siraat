@@ -19,6 +19,9 @@ export interface MarketRateItem {
   // price for the finished, fitted item: the labour line that completes it, and
   // the name of the combined price. Forecast and BOQ price these as
   // material + labour (see market-rate-combine.ts).
+  // Unit this item is quoted in when it differs from the stored unit. Tiles are
+  // sold per square metre; the rate is stored per sq ft (converted on save).
+  quoteUnit?: 'sqm';
   labourKey?: string;
   fullLabel?: string;
   cadence: RateCadence;
@@ -59,11 +62,11 @@ const RAW_ITEMS: RawItem[] = [
   { key: 'FALSE_CEILING', labourKey: 'FALSE_CEILING_LABOUR', fullLabel: 'False ceiling (material + labour)', label: 'False ceiling (material only)', group: 'SERVICES', unit: 'sqft', aliases: ['false ceiling', 'ceiling', 'gypsum ceiling'], ref_cost: 245_000, ref_rate: null },
   { key: 'FALSE_CEILING_LABOUR', label: 'False ceiling labour', group: 'SERVICES', unit: 'sqft', aliases: ['false ceiling labour', 'ceiling labour', 'false ceiling fitting', 'gypsum ceiling labour'], ref_cost: 0, ref_rate: null },
   // FINISHING
-  { key: 'TILES', label: 'Tiles (floor & wall, material only)', group: 'FINISHING', unit: 'sqft', aliases: ['tiles', 'tile', 'floor tiles', 'tiles material', 'tiles floor wall', 'wall tiles'], ref_cost: 694_750, ref_rate: null },
+  { key: 'TILES', quoteUnit: 'sqm', label: 'Tiles (floor & wall, material only)', group: 'FINISHING', unit: 'sqft', aliases: ['tiles', 'tile', 'floor tiles', 'tiles material', 'tiles floor wall', 'wall tiles'], ref_cost: 694_750, ref_rate: null },
   { key: 'CHIPS', label: 'Chips / mosaic (material only)', group: 'FINISHING', unit: 'sqft', aliases: ['chips', 'chip', 'mosaic', 'chips flooring'], ref_cost: 106_815, ref_rate: null },
   { key: 'CHIPS_LABOUR', label: 'Chips / mosaic labour', group: 'FINISHING', unit: 'sqft', aliases: ['chips labour', 'chip labour', 'mosaic labour', 'chips labor', 'labour chips'], ref_cost: 0, ref_rate: null },
   { key: 'TILE_LABOUR', label: 'Tile labour (floor & wall)', group: 'FINISHING', unit: 'sqft', aliases: ['tile labour', 'tiles labour floor wall', 'tiles labour', 'tile labor', 'tiling labour', 'labour tiles', 'labour tile'], ref_cost: 252_000, ref_rate: null },
-  { key: 'ELEVATION_TILES', label: 'Elevation tiles (material only)', group: 'FINISHING', unit: 'sqft', aliases: ['elevation tiles', 'elevation tile', 'elevation tiles material', 'front elevation tiles', 'facade tiles', 'front tiles'], ref_cost: 0, ref_rate: null },
+  { key: 'ELEVATION_TILES', quoteUnit: 'sqm', label: 'Elevation tiles (material only)', group: 'FINISHING', unit: 'sqft', aliases: ['elevation tiles', 'elevation tile', 'elevation tiles material', 'front elevation tiles', 'facade tiles', 'front tiles'], ref_cost: 0, ref_rate: null },
   { key: 'ELEVATION_TILE_LABOUR', label: 'Elevation tile labour', group: 'FINISHING', unit: 'sqft', aliases: ['elevation tile labour', 'elevation tiles labour', 'elevation labour', 'elevation tile labor', 'front elevation labour', 'facade tile labour'], ref_cost: 0, ref_rate: null },
   { key: 'MARBLE', label: 'Marble / granite (material only)', group: 'FINISHING', unit: 'sqft', aliases: ['marble', 'granite', 'marble granite'], ref_cost: 192_000, ref_rate: null },
   { key: 'MARBLE_LABOUR', label: 'Marble / granite labour', group: 'FINISHING', unit: 'sqft', aliases: ['marble labour', 'granite labour', 'marble labor', 'marble fixing', 'marble fixing labour', 'labour marble'], ref_cost: 0, ref_rate: null },
@@ -233,7 +236,7 @@ function templateLines(items: MarketRateItem[]): string[] {
     const inGroup = items.filter((x) => x.group === g);
     if (inGroup.length === 0) continue;
     lines.push('', `${RATE_GROUP_LABELS[g].toUpperCase()}`);
-    for (const i of inGroup) lines.push(`${i.label}: ___ /${TEMPLATE_UNIT[i.unit]}`);
+    for (const i of inGroup) lines.push(`${i.label}: ___ /${i.quoteUnit ?? TEMPLATE_UNIT[i.unit]}`);
   }
   return lines;
 }

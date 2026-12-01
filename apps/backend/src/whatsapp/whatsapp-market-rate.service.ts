@@ -62,7 +62,7 @@ export class WhatsappMarketRateService {
             change = Math.abs(pct) < 0.05 ? ' (same)' : ` (${pct > 0 ? '+' : ''}${pct.toFixed(1)}%)`;
             if (Math.abs(pct) > 25) change += ' CHECK: big change';
           }
-          saved.push(`• ${l.item.label}: ${l.rate.toLocaleString()}/${l.item.unit}${change}`);
+          saved.push(`• ${l.item.label}: ${l.rate.toLocaleString()}/${l.item.unit}${l.entered ? ` (entered ${l.entered})` : ''}${change}`);
         }
         const current = await this.rates.currentRates(date);
         parsed.rejected.push(...refused);

@@ -1867,7 +1867,7 @@ export interface MarketRatesView {
   template: string;
   templates: { ALL: string; DAILY: string; WEEKLY_GREY: string; WEEKLY_FINISHING: string };
   due: { key: string; label: string; cadence: 'DAILY' | 'WEEKLY'; stage: 'GREY' | 'FINISHING'; status: 'DUE' | 'OVERDUE' | 'MISSING'; age_days: number | null }[];
-  items: { key: string; label: string; group: string; cadence: 'DAILY' | 'WEEKLY'; stage: 'GREY' | 'FINISHING'; unit: string; min: number | null; max: number | null }[];
+  items: { key: string; label: string; group: string; cadence: 'DAILY' | 'WEEKLY'; stage: 'GREY' | 'FINISHING'; unit: string; quote_unit: 'sqm' | null; min: number | null; max: number | null }[];
   baselines: Record<string, { key: string; rate: number | null; source: 'REFERENCE' | 'FIRST_QUOTE' | 'ADMIN' | null; set_date: string | null }>;
   current: {
     key: string;

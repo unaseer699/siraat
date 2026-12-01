@@ -17,6 +17,8 @@ const GROUPS: { key: string; label: string }[] = [
   { key: 'SITE_OTHER', label: 'Site & other' },
 ];
 
+const SQFT_PER_SQM = 10.7639;
+
 const cell = { padding: '6px 10px', borderBottom: '1px solid var(--border)', fontSize: '13px' } as const;
 
 export default function AdminDailyRatesPage() {
@@ -44,7 +46,8 @@ export default function AdminDailyRatesPage() {
       if (v.trim() === '') continue;
       const n = Number(v.replace(/,/g, ''));
       if (!(n > 0)) return setError(`${k}: enter a number`);
-      rates[k] = n;
+      // Tiles are entered per sq metre and stored per sq ft.
+      rates[k] = view?.items.find((i) => i.key === k)?.quote_unit === 'sqm' ? Math.round((n / SQFT_PER_SQM) * 100) / 100 : n;
     }
     if (Object.keys(rates).length === 0) return setError('Enter at least one rate');
     setBusy(true);
@@ -161,7 +164,7 @@ export default function AdminDailyRatesPage() {
                     return (
                       <tr key={i.key}>
                         <td style={cell}>{i.label}</td>
-                        <td style={cell}>{c ? `Rs ${c.rate.toLocaleString()} /${c.unit}` : '—'}</td>
+                        <td style={cell}>{c ? `Rs ${c.rate.toLocaleString()} /${c.unit}${i.quote_unit === 'sqm' ? ` (about ${Math.round(c.rate * SQFT_PER_SQM).toLocaleString()} /sqm)` : ''}` : '—'}</td>
                         <td style={cell}>{c ? fmtDate(c.rate_date) : 'no rate yet'}</td>
                         <td style={{ ...cell, color: c && c.status !== 'CURRENT' ? '#b45309' : undefined }}>
                           {c
@@ -208,7 +211,7 @@ export default function AdminDailyRatesPage() {
               <div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>{g.label}</div>
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                 {view?.items.filter((i) => i.group === g.key).map((i) => (
-                  <label key={i.key} style={{ fontSize: '12px' }}>{i.label} (/{i.unit})<br />
+                  <label key={i.key} style={{ fontSize: '12px' }}>{i.label} (/{i.quote_unit ?? i.unit})<br />
                     <input
                       inputMode="decimal"
                       value={values[i.key] ?? ''}

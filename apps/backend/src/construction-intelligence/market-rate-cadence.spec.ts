@@ -181,3 +181,31 @@ describe('every supplied-and-fitted item has its own labour line', () => {
     expect(effectiveMarketRates([c] as any)).toEqual([c]);
   });
 });
+
+describe('tiles are quoted per square metre', () => {
+  it('template shows /sqm for tile material and /sqft for tile labour', () => {
+    const t = RATE_TEMPLATES.WEEKLY_FINISHING;
+    expect(t).toContain('Tiles (floor & wall, material only): ___ /sqm');
+    expect(t).toContain('Elevation tiles (material only): ___ /sqm');
+    expect(t).toContain('Tile labour (floor & wall): ___ /sqft');
+    expect(t).toContain('Elevation tile labour: ___ /sqft');
+  });
+
+  it('a tile rate with no unit is read as per square metre', () => {
+    const r = parseMarketRateMessage('Weekly Rates - Finishing\nTiles: 2000\nElevation tiles: 3,000');
+    expect(r.lines[0].rate).toBeCloseTo(185.81, 2);
+    expect(r.lines[0].entered).toBe('2,000/sqm');
+    expect(r.lines[1].rate).toBeCloseTo(278.71, 2);
+  });
+
+  it('labour with no unit stays per sq ft, and an explicit /sqft on tiles is respected', () => {
+    const r = parseMarketRateMessage('Weekly Rates - Finishing\nTile labour: 50\nTiles: 190 /sqft');
+    expect(r.lines.find((l) => l.item.key === 'TILE_LABOUR')!.rate).toBe(50);
+    expect(r.lines.find((l) => l.item.key === 'TILES')!.rate).toBe(190);
+  });
+
+  it('the filled template reads back with no errors', () => {
+    const r = parseMarketRateMessage(RATE_TEMPLATES.WEEKLY_FINISHING.replace(/___/g, '100'));
+    expect(r.rejected.filter((x) => !/looks wrong|appears twice/.test(x.reason))).toEqual([]);
+  });
+});

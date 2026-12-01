@@ -1045,6 +1045,7 @@ export class AdminService {
         cadence: i.cadence,
         stage: i.stage,
         unit: i.unit,
+        quote_unit: i.quoteUnit ?? null,
         min: i.min ?? null,
         max: i.max ?? null,
       })),
