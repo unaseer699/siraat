@@ -236,7 +236,7 @@ function templateLines(items: MarketRateItem[]): string[] {
     const inGroup = items.filter((x) => x.group === g);
     if (inGroup.length === 0) continue;
     lines.push('', `${RATE_GROUP_LABELS[g].toUpperCase()}`);
-    for (const i of inGroup) lines.push(`${i.label}: ___ /${i.quoteUnit ?? TEMPLATE_UNIT[i.unit]}`);
+    for (const i of inGroup) lines.push(`${i.label}: ___ /${i.quoteUnit ? 'meter' : TEMPLATE_UNIT[i.unit]}`);
   }
   return lines;
 }
