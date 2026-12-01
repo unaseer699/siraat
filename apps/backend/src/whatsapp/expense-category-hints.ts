@@ -24,7 +24,9 @@ const RULES: { test: RegExp; category: SectionCategory; kind?: ExpenseKind }[] =
   { test: /\bmason|masonry|mistri/i, category: 'MASON_LABOUR', kind: 'LABOUR' },
   { test: /excavation|khudai|digging/i, category: 'EXCAVATION' },
   { test: /transfer\s*fee|registry|stamp\s*duty|\b236[-\s]?k\b|\bcvt\b|\bcta\b/i, category: 'LAND_TRANSFER', kind: 'FEE' },
-  { test: /non[-\s]?utili[sz]ation|\bmap\b|approval|\bnoc\b|vetting|architect|soil\s*test|boring/i, category: 'PRE_CONSTRUCTION' },
+  // One-time costs paid before building starts, not costs that grow with the house: approvals,
+  // map and architect fees, soil test, water boring, and the electricity / gas / water connections.
+  { test: /non[-\s]?utili[sz]ation|\bmap\b|approval|\bnoc\b|vetting|architect|soil\s*test|boring|electricity\s*meter|\bmeter\s*(?:fee|connection|installation)|\b(?:iesco|wapda|lesco|sui\s*gas)\b|(?:gas|water|electricity)\s*connection/i, category: 'PRE_CONSTRUCTION' },
   { test: /\bbricks?\b|\beent\b/i, category: 'BRICKS', kind: 'MATERIAL' },
   { test: /\bcement\b/i, category: 'CEMENT', kind: 'MATERIAL' },
   { test: /\bsteel\b|sariya|saria|sootar|rebar/i, category: 'STEEL_MATERIAL', kind: 'MATERIAL' },
