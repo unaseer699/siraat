@@ -20,8 +20,9 @@ export interface MarketRateItem {
   // the name of the combined price. Forecast and BOQ price these as
   // material + labour (see market-rate-combine.ts).
   // Unit this item is quoted in when it differs from the stored unit. Tiles are
-  // sold per square metre; the rate is stored per sq ft (converted on save).
-  quoteUnit?: 'sqm';
+  // sold per square metre and steel per ton; the rate is stored per sq ft / per kg
+  // (converted on save).
+  quoteUnit?: 'sqm' | 'ton';
   labourKey?: string;
   fullLabel?: string;
   cadence: RateCadence;
@@ -45,7 +46,7 @@ const RAW_ITEMS: RawItem[] = [
   { key: 'BRICKS', label: 'Bricks', group: 'STRUCTURE', unit: 'pc', aliases: ['brick', 'bricks', 'eent', 'int'], ref_cost: 1_014_800, ref_rate: 21.27, min: 5, max: 100 },
   { key: 'SAND', label: 'Sand', group: 'STRUCTURE', unit: 'cft', aliases: ['sand', 'ravi sand', 'chenab sand', 'reti', 'raiti'], ref_cost: 337_000, ref_rate: 74.1, min: 20, max: 300 },
   { key: 'CRUSH', label: 'Crush', group: 'STRUCTURE', unit: 'cft', aliases: ['crush', 'crushed', 'bajri', 'crush stone'], ref_cost: 223_500, ref_rate: 93.1, min: 30, max: 400 },
-  { key: 'STEEL', label: 'Steel', group: 'STRUCTURE', unit: 'kg', aliases: ['steel', 'sariya', 'saria', 'sia', 'rebar', 'sootar', 'grade 60 steel', 'grade 40 steel'], ref_cost: 1_016_575, ref_rate: 216.3, min: 100, max: 600 },
+  { key: 'STEEL', quoteUnit: 'ton', label: 'Steel', group: 'STRUCTURE', unit: 'kg', aliases: ['steel', 'sariya', 'saria', 'sia', 'rebar', 'sootar', 'grade 60 steel', 'grade 40 steel'], ref_cost: 1_016_575, ref_rate: 216.3, min: 100, max: 600 },
   { key: 'MASON_LABOUR', label: 'Mason labour', group: 'STRUCTURE', unit: 'sqft', aliases: ['mason labour', 'mason labor', 'mistri labour', 'mason', 'structure labour', 'labour structure', 'labour mason'], ref_cost: 971_300, ref_rate: null },
   { key: 'PARAPET_LABOUR', label: 'Boundary / parapet labour', group: 'STRUCTURE', unit: 'rft', aliases: ['parapet', 'parapet labour', 'boundary parapet', 'boundary wall parapet roof boundary', 'roof boundary', 'boundary parapet roof boundary', 'parapet roof boundary'], ref_cost: 48_300, ref_rate: null },
   { key: 'FRONT_DESIGN', label: 'Front design plaster', group: 'STRUCTURE', unit: 'lot', aliases: ['front design', 'front design plaster', 'front elevation design', 'plaster design', 'front design elevation'], ref_cost: 30_000, ref_rate: 30_000 },
@@ -236,7 +237,7 @@ function templateLines(items: MarketRateItem[]): string[] {
     const inGroup = items.filter((x) => x.group === g);
     if (inGroup.length === 0) continue;
     lines.push('', `${RATE_GROUP_LABELS[g].toUpperCase()}`);
-    for (const i of inGroup) lines.push(`${i.label}: ___ /${i.quoteUnit ? 'meter' : TEMPLATE_UNIT[i.unit]}`);
+    for (const i of inGroup) lines.push(`${i.label}: ___ /${i.quoteUnit === 'sqm' ? 'meter' : i.quoteUnit ?? TEMPLATE_UNIT[i.unit]}`);
   }
   return lines;
 }

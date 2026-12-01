@@ -119,7 +119,10 @@ export function parseMarketRateMessage(text: string): ParsedMarketRate {
       rejected.push({ raw: rawLine, reason: `Unit "${unitRaw}" not recognised; ${item.label} is priced per ${item.unit}` });
       continue;
     }
-    if (unit === 'ton' && item.unit === 'kg') rate = rate / 1000;
+    if (unit === 'ton' && item.unit === 'kg') {
+      entered = `${Number(m[2].replace(/,/g, '')).toLocaleString('en-US')}/ton`;
+      rate = rate / 1000;
+    }
     // Tiles and other area items are often quoted per square metre; stored per sq ft.
     else if ((unit === 'sqm' || unit === 'meter') && item.unit === 'sqft') {
       entered = `${Number(m[2].replace(/,/g, '')).toLocaleString('en-US')}/meter`;

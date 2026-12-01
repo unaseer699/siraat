@@ -209,3 +209,25 @@ describe('tiles are quoted per square metre', () => {
     expect(r.rejected.filter((x) => !/looks wrong|appears twice/.test(x.reason))).toEqual([]);
   });
 });
+
+describe('steel is quoted per ton', () => {
+  it('the daily template shows steel per ton; other steel lines stay per kg', () => {
+    expect(RATE_TEMPLATES.DAILY).toContain('Steel: ___ /ton');
+    expect(RATE_TEMPLATES.WEEKLY_GREY).toContain('Steel fixing labour: ___ /kg');
+    expect(RATE_TEMPLATES.WEEKLY_FINISHING).toContain('Steel work, other (chokhats, back grill): ___ /kg');
+  });
+  it('converts a per-ton rate to per kg, with or without the unit', () => {
+    const a = parseMarketRateMessage('Daily Rates\nSteel: 235000 /ton');
+    const b = parseMarketRateMessage('Daily Rates\nSteel: 235,000');
+    const c = parseMarketRateMessage('Daily Rates\nSteel: 235 /kg');
+    expect(a.lines[0].rate).toBe(235);
+    expect(a.lines[0].entered).toBe('235,000/ton');
+    expect(b.lines[0].rate).toBe(235);
+    expect(c.lines[0].rate).toBe(235);
+  });
+  it('the filled daily template reads back with no errors', () => {
+    const r = parseMarketRateMessage(RATE_TEMPLATES.DAILY.replace('Cement: ___', 'Cement: 1300').replace('Bricks: ___', 'Bricks: 22').replace('Sand: ___', 'Sand: 78').replace('Crush: ___', 'Crush: 96').replace('Steel: ___', 'Steel: 235000'));
+    expect(r.rejected).toEqual([]);
+    expect(r.lines).toHaveLength(5);
+  });
+});
