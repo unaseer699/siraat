@@ -25,7 +25,7 @@ export default function AdminDailyRatesPage() {
   const [date, setDate] = useState('');
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
   const [baseVals, setBaseVals] = useState<Record<string, string>>({});
 
   function load() {
@@ -90,18 +90,56 @@ export default function AdminDailyRatesPage() {
         {error && <p style={{ color: 'var(--error)', fontSize: '13px' }}>{error}</p>}
 
         <section style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '16px', background: '#fff' }}>
-          <h2 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '8px' }}>WhatsApp message template</h2>
-          <pre style={{ background: '#f6f6f6', padding: '10px', borderRadius: '4px', fontSize: '13px', whiteSpace: 'pre-wrap' }}>{template}</pre>
-          <button
-            style={{ ...plainButtonStyle, marginTop: '8px' }}
-            onClick={() => {
-              navigator.clipboard?.writeText(template).then(() => setCopied(true)).catch(() => undefined);
-            }}
-          >
-            {copied ? 'Copied' : 'Copy template'}
-          </button>
+          <h2 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '8px' }}>Still due</h2>
+          {view && view.due.length === 0 && <p style={{ fontSize: '13px' }}>All rates are up to date.</p>}
+          {(
+            [
+              ['Daily', (d: MarketRatesView['due'][number]) => d.cadence === 'DAILY'],
+              ['Weekly, grey structure', (d: MarketRatesView['due'][number]) => d.cadence === 'WEEKLY' && d.stage === 'GREY'],
+              ['Weekly, finishing', (d: MarketRatesView['due'][number]) => d.cadence === 'WEEKLY' && d.stage === 'FINISHING'],
+            ] as const
+          ).map(([title, test]) => {
+            const list = view?.due.filter(test) ?? [];
+            if (list.length === 0) return null;
+            return (
+              <p key={title} style={{ fontSize: '13px', margin: '4px 0' }}>
+                <strong>{title}:</strong>{' '}
+                {list.map((d) => (d.status === 'MISSING' ? `${d.label} (no rate yet)` : `${d.label} (${d.age_days}d)`)).join(', ')}
+              </p>
+            );
+          })}
           <p style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '8px' }}>
-            Send it from your own number. Fill only the lines you have a new rate for and delete or leave blank the rest; they keep the previous day's rate. Steel can be per kg or per ton. Units: labour and tiles per sq ft of covered area, wire per roll, pipes per running ft, sanitary per set. The date defaults to today if left out.
+            Daily items need a rate every day (one day of grace). Weekly items need one each week. On WhatsApp, send &quot;Rates due&quot; to get this list.
+          </p>
+        </section>
+
+        <section style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '16px', background: '#fff' }}>
+          <h2 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '8px' }}>WhatsApp message templates</h2>
+          {(
+            [
+              ['DAILY', 'Daily rates (every morning)'],
+              ['WEEKLY_GREY', 'Weekly: grey structure'],
+              ['WEEKLY_FINISHING', 'Weekly: finishing'],
+            ] as const
+          ).map(([k, title]) => {
+            const text = view?.templates[k].replace('DD-MM-YYYY', fmtDate(view.today)) ?? '';
+            return (
+              <details key={k} style={{ marginBottom: '8px' }} open={k === 'DAILY'}>
+                <summary style={{ fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}>{title}</summary>
+                <pre style={{ background: '#f6f6f6', padding: '10px', borderRadius: '4px', fontSize: '13px', whiteSpace: 'pre-wrap' }}>{text}</pre>
+                <button
+                  style={{ ...plainButtonStyle, marginTop: '4px' }}
+                  onClick={() => {
+                    navigator.clipboard?.writeText(text).then(() => setCopied(k)).catch(() => undefined);
+                  }}
+                >
+                  {copied === k ? 'Copied' : 'Copy template'}
+                </button>
+              </details>
+            );
+          })}
+          <p style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '8px' }}>
+            Send from your own number. Fill only the lines you have a new rate for; blank lines are skipped and the item keeps its last rate. Steel can be per kg or per ton. No city needed: rates are Islamabad rates. On WhatsApp you can also send &quot;Daily rates template&quot;, &quot;Weekly grey rates template&quot; or &quot;Weekly finishing rates template&quot; to get these forms.
           </p>
         </section>
 
@@ -125,8 +163,10 @@ export default function AdminDailyRatesPage() {
                         <td style={cell}>{i.label}</td>
                         <td style={cell}>{c ? `Rs ${c.rate.toLocaleString()} /${c.unit}` : '—'}</td>
                         <td style={cell}>{c ? fmtDate(c.rate_date) : 'no rate yet'}</td>
-                        <td style={{ ...cell, color: c?.carried_forward ? '#b45309' : undefined }}>
-                          {c ? (c.carried_forward ? `carried forward (${c.age_days} day${c.age_days === 1 ? '' : 's'} old)` : 'updated today') : ''}
+                        <td style={{ ...cell, color: c && c.status !== 'CURRENT' ? '#b45309' : undefined }}>
+                          {c
+                            ? `${i.cadence === 'DAILY' ? 'daily' : 'weekly'} · ${c.age_days === 0 ? 'updated today' : `${c.age_days} day${c.age_days === 1 ? '' : 's'} old`}${c.status === 'OVERDUE' ? ' · overdue' : c.status === 'DUE' ? ' · due' : ''}`
+                            : `${i.cadence === 'DAILY' ? 'daily' : 'weekly'}`}
                         </td>
                         <td style={cell}>
                           {bl?.rate ? `${bl.rate.toLocaleString()} (${bl.source === 'REFERENCE' ? 'finished house' : bl.source === 'ADMIN' ? 'set by you' : `first quote ${bl.set_date ? fmtDate(bl.set_date) : ''}`})` : '—'}

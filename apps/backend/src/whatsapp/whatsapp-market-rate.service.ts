@@ -2,8 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { MarketRateService, todayInKarachi } from '../construction-intelligence/market-rate.service';
-import { MARKET_RATE_ITEMS } from '../construction-intelligence/market-rate-catalog';
-import { parseMarketRateMessage } from '../construction-intelligence/market-rate-parser';
+import { RATE_TEMPLATES, dueItems, formatDue } from '../construction-intelligence/market-rate-catalog';
+import { parseMarketRateMessage, parseRateCommand } from '../construction-intelligence/market-rate-parser';
 import { WhatsappInboundMessageEntity } from './entities/whatsapp-inbound-message.entity';
 import { WhatsappOutboundClient } from './whatsapp-outbound.client';
 import { maskPhone } from './whatsapp-phone.util';
@@ -29,6 +29,8 @@ export class WhatsappMarketRateService {
 
   async handle(message: WhatsappInboundMessageEntity): Promise<string> {
     const text = message.message_text ?? '';
+    const command = parseRateCommand(text);
+    if (command) return this.handleCommand(message, command);
     const parsed = parseMarketRateMessage(text);
     const today = todayInKarachi();
     const date = parsed.rate_date ?? today;
@@ -63,17 +65,10 @@ export class WhatsappMarketRateService {
           saved.push(`• ${l.item.label}: ${l.rate.toLocaleString()}/${l.item.unit}${change}`);
         }
         const current = await this.rates.currentRates(date);
-        const carried = current
-          .filter((c) => c.carried_forward && !parsed.lines.some((l) => l.item.key === c.key))
-          .map((c) => `• ${c.label}: ${c.rate.toLocaleString()}/${c.unit} (from ${fmtDate(c.rate_date)})`);
-        const missing = MARKET_RATE_ITEMS.filter((i) => !current.some((c) => c.key === i.key)).map((i) => i.label);
         parsed.rejected.push(...refused);
         const out: string[] = [`Rates saved for ${fmtDate(date)} (${saved.length}):`, ...saved];
-        if (carried.length) out.push('', 'No new rate, kept from earlier:', ...carried);
-        if (carried.length > 8) {
-          out.splice(out.indexOf('No new rate, kept from earlier:') + 1, carried.length, `• ${carried.length} items kept from earlier days (see the Daily Rates page)`);
-        }
-        if (missing.length) out.push('', `No rate on record yet: ${missing.length > 8 ? `${missing.length} items` : missing.join(', ')}`);
+        // What still needs a new rate, by how often it should be updated.
+        out.push('', formatDue(dueItems(current)));
         if (parsed.rejected.length) out.push('', 'Not saved:', ...parsed.rejected.map((r) => `• ${r.raw}: ${r.reason}`));
         reply = out.join('\n');
       }
@@ -90,20 +85,45 @@ export class WhatsappMarketRateService {
     return reply;
   }
 
+  // "Rates due" and the "... rates template" requests: answer with the list or
+  // the form to fill, and save nothing.
+  private async handleCommand(message: WhatsappInboundMessageEntity, command: ReturnType<typeof parseRateCommand> & object): Promise<string> {
+    const today = todayInKarachi();
+    let replies: string[];
+    try {
+      if (command.kind === 'DUE') {
+        replies = [formatDue(dueItems(await this.rates.currentRates(today)))];
+      } else {
+        replies = command.templates.map((t) => RATE_TEMPLATES[t].replace('DD-MM-YYYY', fmtDate(today)));
+      }
+      await this.inboundRepo.update({ id: message.id }, { status: 'PARSED' });
+    } catch (err) {
+      this.logger.error(`Market rate command failed: ${err instanceof Error ? err.stack : String(err)}`);
+      replies = ['Sorry, I could not get that right now. Please try again in a few minutes.'];
+    }
+    for (const r of replies) {
+      try {
+        await this.outbound.sendTextMessage(message.wa_id, r);
+      } catch (err) {
+        this.logger.error(`Failed to send rate reply to ${maskPhone(message.wa_id)}`, err instanceof Error ? err.stack : String(err));
+      }
+    }
+    return replies.join('\n\n');
+  }
+
   private helpText(problems: string[]): string {
     return [
       'I could not read any rates from that message.',
       ...problems,
       '',
       'Send it like this:',
-      'Market Rates',
+      'Daily Rates',
       'Date: DD-MM-YYYY',
       'Cement: 1300 /bag',
-      'Tiles: 95 /sqft',
-      'Wire 7/29: 9800 /roll',
-      'Mason labour: 380 /sqft',
+      'Steel: 235000 /ton',
       '',
-      'Only send the items that have a new rate; the rest keep yesterday\'s.',
+      'Only send the items that have a new rate; the rest keep their last rate.',
+      'Send "Rates due" to see what needs updating, or "Daily rates template", "Weekly grey rates template" or "Weekly finishing rates template" for the forms.',
     ].join('\n');
   }
 }

@@ -6,8 +6,17 @@
 export type RateUnit = 'bag' | 'pc' | 'cft' | 'kg' | 'sqft' | 'rft' | 'roll' | 'set' | 'lot';
 export type RateGroup = 'STRUCTURE' | 'SERVICES' | 'FINISHING' | 'SITE_OTHER';
 
+// How often a rate needs a fresh quote, and which build stage buys the item.
+// DAILY items move often (the five structure materials); everything else is
+// confirmed weekly. GREY = up to the roof slab, brickwork, plaster and rough-in
+// work; FINISHING = everything bought after that.
+export type RateCadence = 'DAILY' | 'WEEKLY';
+export type RateStage = 'GREY' | 'FINISHING';
+
 export interface MarketRateItem {
   key: string;
+  cadence: RateCadence;
+  stage: RateStage;
   label: string;
   group: RateGroup;
   unit: RateUnit;
@@ -19,7 +28,9 @@ export interface MarketRateItem {
   max?: number;
 }
 
-export const MARKET_RATE_ITEMS: MarketRateItem[] = [
+type RawItem = Omit<MarketRateItem, 'cadence' | 'stage'>;
+
+const RAW_ITEMS: RawItem[] = [
   // STRUCTURE
   { key: 'CEMENT', label: 'Cement', group: 'STRUCTURE', unit: 'bag', aliases: ['cement'], ref_cost: 857_450, ref_rate: 1299, min: 500, max: 5000 },
   { key: 'BRICKS', label: 'Bricks', group: 'STRUCTURE', unit: 'pc', aliases: ['brick', 'bricks', 'eent', 'int'], ref_cost: 1_014_800, ref_rate: 21.27, min: 5, max: 100 },
@@ -61,7 +72,83 @@ export const MARKET_RATE_ITEMS: MarketRateItem[] = [
   { key: 'PAINT_MATERIAL', label: 'Paint material', group: 'FINISHING', unit: 'sqft', aliases: ['paint material', 'paint', 'paints', 'emulsion', 'paint materials'], ref_cost: 138_000, ref_rate: 51.11 },
   // SITE
   { key: 'BOUNDARY_WALL', label: 'Boundary wall', group: 'SITE_OTHER', unit: 'rft', aliases: ['boundary wall', 'boundary', 'boundary wall rate'], ref_cost: 0, ref_rate: null },
+  // ADDED Dec 2026 so no cost line of a real project is left without a rate. ref_cost 0
+  // keeps the cost forecast exactly as it was: these only show today's price and
+  // price the BOQ (excavation); they carry no weight in the group price factor.
+  { key: 'EXCAVATION', label: 'Excavation (khudai)', group: 'STRUCTURE', unit: 'cft', aliases: ['excavation', 'khudai', 'digging', 'excavation rate'], ref_cost: 0, ref_rate: null },
+  { key: 'STEEL_FIXING_LABOUR', label: 'Steel fixing labour', group: 'STRUCTURE', unit: 'kg', aliases: ['steel fixing', 'steel fixing labour', 'bar bending', 'bar bending labour', 'sariya labour', 'steel fixer'], ref_cost: 0, ref_rate: null },
+  { key: 'SHUTTERING_LABOUR', label: 'Shuttering labour', group: 'STRUCTURE', unit: 'sqft', aliases: ['shuttering', 'shuttering labour', 'centering', 'centring', 'formwork'], ref_cost: 0, ref_rate: null },
+  { key: 'WATERPROOFING', label: 'Roof waterproofing', group: 'STRUCTURE', unit: 'sqft', aliases: ['waterproofing', 'roof waterproofing', 'water proofing', 'bitumen', 'roof insulation'], ref_cost: 0, ref_rate: null },
+  { key: 'ANTI_TERMITE', label: 'Anti-termite treatment', group: 'STRUCTURE', unit: 'sqft', aliases: ['anti termite', 'antitermite', 'termite treatment', 'termite proofing', 'anti termite treatment'], ref_cost: 0, ref_rate: null },
+  { key: 'WATER_TANK', label: 'Water tank (per tank)', group: 'SERVICES', unit: 'lot', aliases: ['water tank', 'overhead tank', 'underground tank', 'tank'], ref_cost: 0, ref_rate: null },
+  { key: 'TILE_ADHESIVE', label: 'Tile adhesive', group: 'FINISHING', unit: 'bag', aliases: ['tile adhesive', 'tiles adhesive', 'tile fix', 'tile glue', 'adhesive'], ref_cost: 0, ref_rate: null },
+  { key: 'SWITCHES_SOCKETS', label: 'Switches & sockets (whole house)', group: 'SERVICES', unit: 'lot', aliases: ['switches', 'switches sockets', 'switch socket', 'sockets', 'electric fittings', 'electrical fittings'], ref_cost: 0, ref_rate: null },
+  { key: 'LIGHTS_FANS', label: 'Lights & fans (whole house)', group: 'SERVICES', unit: 'lot', aliases: ['lights', 'lights fans', 'lights and fans', 'lighting', 'fans', 'light fittings'], ref_cost: 0, ref_rate: null },
+  { key: 'KITCHEN_CABINETS', label: 'Kitchen cabinets', group: 'FINISHING', unit: 'rft', aliases: ['kitchen cabinets', 'kitchen cabinet', 'kitchen woodwork', 'kitchen work', 'kitchen'], ref_cost: 0, ref_rate: null },
+  { key: 'WARDROBES', label: 'Wardrobes / cupboards', group: 'FINISHING', unit: 'sqft', aliases: ['wardrobes', 'wardrobe', 'cupboards', 'cupboard', 'almari'], ref_cost: 0, ref_rate: null },
+  { key: 'GLASS', label: 'Glass (doors, partitions)', group: 'FINISHING', unit: 'sqft', aliases: ['glass', 'glass work', 'glazing', 'shisha'], ref_cost: 0, ref_rate: null },
+  { key: 'WOOD_POLISH_LABOUR', label: 'Wood polish labour', group: 'FINISHING', unit: 'sqft', aliases: ['wood polish', 'wood polish labour', 'polish labour', 'polish'], ref_cost: 0, ref_rate: null },
 ];
+
+// Cadence and stage for every item. A missing entry is a startup error (see the
+// check below) so a new item can never silently fall out of the templates.
+const PLAN: Record<string, { cadence: RateCadence; stage: RateStage }> = {
+  CEMENT: { cadence: 'DAILY', stage: 'GREY' },
+  BRICKS: { cadence: 'DAILY', stage: 'GREY' },
+  SAND: { cadence: 'DAILY', stage: 'GREY' },
+  CRUSH: { cadence: 'DAILY', stage: 'GREY' },
+  STEEL: { cadence: 'DAILY', stage: 'GREY' },
+  MASON_LABOUR: { cadence: 'WEEKLY', stage: 'GREY' },
+  PARAPET_LABOUR: { cadence: 'WEEKLY', stage: 'GREY' },
+  FRONT_DESIGN: { cadence: 'WEEKLY', stage: 'GREY' },
+  EXCAVATION: { cadence: 'WEEKLY', stage: 'GREY' },
+  STEEL_FIXING_LABOUR: { cadence: 'WEEKLY', stage: 'GREY' },
+  SHUTTERING_LABOUR: { cadence: 'WEEKLY', stage: 'GREY' },
+  WATERPROOFING: { cadence: 'WEEKLY', stage: 'GREY' },
+  ANTI_TERMITE: { cadence: 'WEEKLY', stage: 'GREY' },
+  ELECTRICAL_ROUGH_IN: { cadence: 'WEEKLY', stage: 'GREY' },
+  PLUMBING_ROUGH_IN: { cadence: 'WEEKLY', stage: 'GREY' },
+  ELECTRIC_LABOUR: { cadence: 'WEEKLY', stage: 'GREY' },
+  PLUMBING_LABOUR: { cadence: 'WEEKLY', stage: 'GREY' },
+  PLUMBING_PIPES: { cadence: 'WEEKLY', stage: 'GREY' },
+  WATER_TANK: { cadence: 'WEEKLY', stage: 'GREY' },
+  SOIL_TEST: { cadence: 'WEEKLY', stage: 'GREY' },
+  WATER_BORING: { cadence: 'WEEKLY', stage: 'GREY' },
+  BOUNDARY_WALL: { cadence: 'WEEKLY', stage: 'GREY' },
+  WIRE_7_29: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  WIRE_3_29: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  SANITARY: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  FALSE_CEILING: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  SWITCHES_SOCKETS: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  LIGHTS_FANS: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  TILES: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  CHIPS: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  TILE_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  TILE_ADHESIVE: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  MARBLE: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  WOOD: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  DOORS: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  DOOR_HANDLE: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  MAIN_DOOR_HANDLE: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  CARPENTER_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  WOOD_POLISH_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  KITCHEN_CABINETS: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  WARDROBES: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  ALUMINIUM_WINDOWS: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  GLASS: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  GATE: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  STAIR_RAILING: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  WINDOW_GRILLS: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  STEEL_WORK: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  PAINT_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  PAINT_MATERIAL: { cadence: 'WEEKLY', stage: 'FINISHING' },
+};
+
+export const MARKET_RATE_ITEMS: MarketRateItem[] = RAW_ITEMS.map((i) => {
+  const plan = PLAN[i.key];
+  if (!plan) throw new Error(`Market rate item ${i.key} has no cadence/stage in PLAN`);
+  return { ...i, ...plan };
+});
 
 export const RATE_GROUP_LABELS: Record<RateGroup, string> = {
   STRUCTURE: 'Structure',
@@ -100,15 +187,110 @@ export function findMarketRateItem(name: string): MarketRateItem | null {
 
 const TEMPLATE_UNIT: Record<RateUnit, string> = { bag: 'bag', pc: 'pc', cft: 'cft', kg: 'kg', sqft: 'sqft', rft: 'rft', roll: 'roll', set: 'set', lot: 'lumpsum' };
 
-export function buildTemplate(): string {
-  const lines = ['Market Rates', 'Date: DD-MM-YYYY'];
+function templateLines(items: MarketRateItem[]): string[] {
+  const lines: string[] = [];
   for (const g of ['STRUCTURE', 'SERVICES', 'FINISHING', 'SITE_OTHER'] as RateGroup[]) {
+    const inGroup = items.filter((x) => x.group === g);
+    if (inGroup.length === 0) continue;
     lines.push('', `${RATE_GROUP_LABELS[g].toUpperCase()}`);
-    for (const i of MARKET_RATE_ITEMS.filter((x) => x.group === g)) {
-      lines.push(`${i.label}: ___ /${TEMPLATE_UNIT[i.unit]}`);
-    }
+    for (const i of inGroup) lines.push(`${i.label}: ___ /${TEMPLATE_UNIT[i.unit]}`);
   }
-  return lines.join('\n');
+  return lines;
 }
 
-export const MARKET_RATE_TEMPLATE = buildTemplate();
+export type RateTemplateKind = 'ALL' | 'DAILY' | 'WEEKLY_GREY' | 'WEEKLY_FINISHING';
+
+const TEMPLATE_HEADING: Record<RateTemplateKind, string> = {
+  ALL: 'Market Rates',
+  DAILY: 'Daily Rates',
+  WEEKLY_GREY: 'Weekly Rates - Grey Structure',
+  WEEKLY_FINISHING: 'Weekly Rates - Finishing',
+};
+
+export function itemsForTemplate(kind: RateTemplateKind): MarketRateItem[] {
+  switch (kind) {
+    case 'DAILY':
+      return MARKET_RATE_ITEMS.filter((i) => i.cadence === 'DAILY');
+    case 'WEEKLY_GREY':
+      return MARKET_RATE_ITEMS.filter((i) => i.cadence === 'WEEKLY' && i.stage === 'GREY');
+    case 'WEEKLY_FINISHING':
+      return MARKET_RATE_ITEMS.filter((i) => i.cadence === 'WEEKLY' && i.stage === 'FINISHING');
+    default:
+      return MARKET_RATE_ITEMS;
+  }
+}
+
+export function buildTemplate(kind: RateTemplateKind = 'ALL'): string {
+  return [TEMPLATE_HEADING[kind], 'Date: DD-MM-YYYY', ...templateLines(itemsForTemplate(kind))].join('\n');
+}
+
+export const MARKET_RATE_TEMPLATE = buildTemplate('ALL');
+export const RATE_TEMPLATES: Record<RateTemplateKind, string> = {
+  ALL: MARKET_RATE_TEMPLATE,
+  DAILY: buildTemplate('DAILY'),
+  WEEKLY_GREY: buildTemplate('WEEKLY_GREY'),
+  WEEKLY_FINISHING: buildTemplate('WEEKLY_FINISHING'),
+};
+
+// ─── FRESHNESS ───────────────────────────────────────────────────────────────
+// A rate is CURRENT while it is no older than one cadence period, DUE for a
+// couple of days after that, and OVERDUE (stale) beyond it. Daily items allow
+// one day of grace (no quote on a Sunday or holiday is normal); weekly items
+// allow the week plus three days.
+export type RateStatus = 'CURRENT' | 'DUE' | 'OVERDUE' | 'MISSING';
+const CURRENT_UP_TO_DAYS: Record<RateCadence, number> = { DAILY: 1, WEEKLY: 7 };
+export const STALE_AFTER_DAYS: Record<RateCadence, number> = { DAILY: 3, WEEKLY: 10 };
+
+export function rateStatus(cadence: RateCadence, ageDays: number | null): RateStatus {
+  if (ageDays === null) return 'MISSING';
+  if (ageDays <= CURRENT_UP_TO_DAYS[cadence]) return 'CURRENT';
+  return ageDays > STALE_AFTER_DAYS[cadence] ? 'OVERDUE' : 'DUE';
+}
+
+export function staleDaysFor(key: string): number {
+  const item = MARKET_RATE_ITEMS.find((i) => i.key === key);
+  return STALE_AFTER_DAYS[item?.cadence ?? 'WEEKLY'];
+}
+
+export interface DueItem {
+  key: string;
+  label: string;
+  cadence: RateCadence;
+  stage: RateStage;
+  status: Exclude<RateStatus, 'CURRENT'>;
+  age_days: number | null;
+}
+
+// Every tracked item whose rate is not CURRENT, given the current rates
+// (anything with no quote at all is MISSING).
+export function dueItems(current: { key: string; age_days: number }[]): DueItem[] {
+  const age = new Map(current.map((c) => [c.key, c.age_days]));
+  const out: DueItem[] = [];
+  for (const i of MARKET_RATE_ITEMS) {
+    const status = rateStatus(i.cadence, age.has(i.key) ? age.get(i.key)! : null);
+    if (status === 'CURRENT') continue;
+    out.push({ key: i.key, label: i.label, cadence: i.cadence, stage: i.stage, status, age_days: age.has(i.key) ? age.get(i.key)! : null });
+  }
+  return out;
+}
+
+function dueText(d: DueItem): string {
+  if (d.status === 'MISSING') return `${d.label} (no rate yet)`;
+  return `${d.label} (${d.age_days} day${d.age_days === 1 ? '' : 's'} old)`;
+}
+
+export function formatDue(due: DueItem[], maxPerList = 8): string {
+  if (due.length === 0) return 'All rates are up to date.';
+  const section = (title: string, list: DueItem[]): string[] => {
+    if (list.length === 0) return [];
+    const shown = list.slice(0, maxPerList).map(dueText);
+    const more = list.length - shown.length;
+    return [`${title}: ${shown.join(', ')}${more > 0 ? ` and ${more} more` : ''}`];
+  };
+  return [
+    'Still due:',
+    ...section('Daily', due.filter((d) => d.cadence === 'DAILY')),
+    ...section('Weekly, grey structure', due.filter((d) => d.cadence === 'WEEKLY' && d.stage === 'GREY')),
+    ...section('Weekly, finishing', due.filter((d) => d.cadence === 'WEEKLY' && d.stage === 'FINISHING')),
+  ].join('\n');
+}

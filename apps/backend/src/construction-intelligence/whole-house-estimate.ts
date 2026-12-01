@@ -1,13 +1,12 @@
 import { SECTION_GROUP_LABELS, type BuildPhase, type SectionGroup, type WholeHouseEstimate } from '@siraat/shared-types';
 import {
   FINISH_MULTIPLIER,
-  MARKET_STALENESS_DAYS,
   REFERENCE_AREA_SQFT,
   REFERENCE_GROUP_COST,
   groupPriceFactor,
   type FinishLevel as ForecastFinishLevel,
 } from './project-forecast.service';
-import { MARKET_RATE_ITEMS } from './market-rate-catalog';
+import { MARKET_RATE_ITEMS, staleDaysFor } from './market-rate-catalog';
 import type { CurrentMarketRate } from './market-rate.service';
 
 const GROUPS: SectionGroup[] = ['STRUCTURE', 'SERVICES', 'FINISHING', 'SITE_OTHER'];
@@ -144,7 +143,7 @@ export function computeWholeHouse(input: {
   });
   const beforeTotal = phases.filter((p) => p.stage === 'BEFORE' && p.basis === 'REFERENCE').reduce((s, p) => s + (p.amount ?? 0), 0);
   const used = input.market.filter((m) => ratios.has(m.key));
-  const stale = used.some((m) => m.age_days > MARKET_STALENESS_DAYS);
+  const stale = used.some((m) => m.age_days > staleDaysFor(m.key));
   const notes = [
     'Scaled from one completed 25 x 50 house (2,700 sq ft) in Islamabad, May 2026, with labour included. One house is a single sample.',
     'The building total excludes the plot, legal fees and the approval, soil and excavation steps (shown separately at reference amounts), and furniture.',
@@ -170,7 +169,7 @@ export function computeWholeHouse(input: {
     priced_items: used.length,
     confidence_score: Math.min(0.4 + (used.length > 0 && !stale ? 0.1 : 0), 1),
     is_stale: used.length > 0 ? stale : true,
-    staleness_threshold_days: used.length > 0 ? MARKET_STALENESS_DAYS : 90,
+    staleness_threshold_days: used.length > 0 ? Math.min(...used.map((m) => staleDaysFor(m.key))) : 90,
     affiliation_disclosure: null,
     notes,
   };

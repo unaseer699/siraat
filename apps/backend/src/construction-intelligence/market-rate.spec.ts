@@ -90,9 +90,13 @@ describe('forecast uses market rates', () => {
     expect(dear.structure_index_source).toBe('MARKET');
     expect(dear.groups.find((g) => g.group === 'STRUCTURE')!.estimated!).toBeGreaterThan(base.groups.find((g) => g.group === 'STRUCTURE')!.estimated!);
     expect(dear.is_stale).toBe(false);
-    expect(dear.staleness_threshold_days).toBe(7);
-    const old = await make([m('CEMENT', 1300, 9)]).forecast('P1');
+    // Cement is a daily item: stale after 3 days.
+    expect(dear.staleness_threshold_days).toBe(3);
+    const old = await make([m('CEMENT', 1300, 4)]).forecast('P1');
     expect(old.is_stale).toBe(true);
+    // A weekly item (tiles) is still fresh at 9 days, stale at 11.
+    expect((await make([m('TILES', 100, 9)]).forecast('P1')).is_stale).toBe(false);
+    expect((await make([m('TILES', 100, 11)]).forecast('P1')).is_stale).toBe(true);
   });
 
   it('reprices item by item and the detail adds up to the group estimate', async () => {

@@ -202,7 +202,7 @@ export type CreateWhatsappMappingInput = WhatsappCreateMappingInput;
 import { ProjectForecastService, FinishLevel } from '../construction-intelligence/project-forecast.service';
 import { WhatsappOutboundClient } from '../whatsapp/whatsapp-outbound.client';
 import { MarketRateService, todayInKarachi } from '../construction-intelligence/market-rate.service';
-import { MARKET_RATE_ITEMS, MARKET_RATE_TEMPLATE } from '../construction-intelligence/market-rate-catalog';
+import { MARKET_RATE_ITEMS, MARKET_RATE_TEMPLATE, RATE_TEMPLATES, dueItems, rateStatus } from '../construction-intelligence/market-rate-catalog';
 import { ProjectDocumentService } from '../construction-intelligence/project-document.service';
 import { LayoutExtractorService } from '../construction-intelligence/layout-extractor.service';
 import type { ProjectDocumentKind } from '../construction-intelligence/entities/project-document.entity';
@@ -1029,19 +1029,27 @@ export class AdminService {
 
   async getMarketRates(days: number) {
     const today = todayInKarachi();
+    const current = (await this.mrates().currentRates(today)).map((c) => {
+      const item = MARKET_RATE_ITEMS.find((i) => i.key === c.key);
+      return { ...c, status: item ? rateStatus(item.cadence, c.age_days) : 'CURRENT' };
+    });
     return {
       today,
       template: MARKET_RATE_TEMPLATE,
+      templates: RATE_TEMPLATES,
+      due: dueItems(current),
       items: MARKET_RATE_ITEMS.map((i) => ({
         key: i.key,
         label: i.label,
         group: i.group,
+        cadence: i.cadence,
+        stage: i.stage,
         unit: i.unit,
         min: i.min ?? null,
         max: i.max ?? null,
       })),
       baselines: await this.mrates().baselines(),
-      current: await this.mrates().currentRates(today),
+      current,
       history: await this.mrates().history(days, today),
     };
   }

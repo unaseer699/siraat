@@ -1,4 +1,4 @@
-import { findMarketRateItem, MarketRateItem, normaliseUnit, RATE_GROUP_LABELS } from './market-rate-catalog';
+import { findMarketRateItem, MarketRateItem, normaliseUnit, RATE_GROUP_LABELS, RateTemplateKind } from './market-rate-catalog';
 
 export interface ParsedRateLine {
   item: MarketRateItem;
@@ -12,7 +12,7 @@ export interface ParsedRateMessage {
   rejected: { raw: string; reason: string }[];
 }
 
-const HEADING = /\b(market|daily|today'?s?|aaj\s*ka)?\s*rates?\b/i;
+const HEADING = /\b(market|daily|weekly|today'?s?|aaj\s*ka)?\s*rates?\b/i;
 
 function nonEmptyLines(text: string): string[] {
   return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -21,8 +21,37 @@ function nonEmptyLines(text: string): string[] {
 // A rate message announces itself in its first lines, e.g. "Market Rates".
 export function isMarketRateMessage(text: string | null | undefined): boolean {
   if (!text) return false;
+  if (parseRateCommand(text)) return true;
   const first = nonEmptyLines(text).slice(0, 2);
-  return first.some((l) => /^[*_\s]*(market|daily|today'?s?)\s+rates?\b/i.test(l) || /^[*_\s]*rates?\s*(list|update)?\s*[:\-]?\s*$/i.test(l));
+  return first.some((l) => /^[*_\s]*(market|daily|weekly|today'?s?)\s+rates?\b/i.test(l) || /^[*_\s]*rates?\s*(list|update)?\s*[:\-]?\s*$/i.test(l));
+}
+
+// A short message that asks for something instead of sending rates:
+//   "Rates due"                      -> what still needs a new rate
+//   "Daily rates template"           -> the daily form
+//   "Weekly grey rates template"     -> the weekly grey-structure form
+//   "Weekly finishing rates template"-> the weekly finishing form
+//   "Weekly rates template"          -> both weekly forms
+//   "Rates template"                 -> the full list
+export type RateCommand = { kind: 'DUE' } | { kind: 'TEMPLATE'; templates: RateTemplateKind[] };
+
+export function parseRateCommand(text: string | null | undefined): RateCommand | null {
+  if (!text) return null;
+  const lines = nonEmptyLines(text);
+  if (lines.length !== 1) return null;
+  const m = lines[0]
+    .replace(/[*_]/g, '')
+    .trim()
+    .match(/^(?:(daily|weekly)\s+)?(?:(grey|gray)(?:\s+structure)?\s+|(finishing)\s+)?rates?\s*(template|due|pending|status)$/i);
+  if (!m) return null;
+  const [, period, grey, finishing, what] = m;
+  if (/^(due|pending|status)$/i.test(what)) return { kind: 'DUE' };
+  const p = period?.toLowerCase();
+  if (p === 'daily') return { kind: 'TEMPLATE', templates: ['DAILY'] };
+  if (grey) return { kind: 'TEMPLATE', templates: ['WEEKLY_GREY'] };
+  if (finishing) return { kind: 'TEMPLATE', templates: ['WEEKLY_FINISHING'] };
+  if (p === 'weekly') return { kind: 'TEMPLATE', templates: ['WEEKLY_GREY', 'WEEKLY_FINISHING'] };
+  return { kind: 'TEMPLATE', templates: ['DAILY', 'WEEKLY_GREY', 'WEEKLY_FINISHING'] };
 }
 
 function parseDate(line: string): string | null {
@@ -60,6 +89,7 @@ export function parseMarketRateMessage(text: string): ParsedMarketRate {
       else rejected.push({ raw: rawLine, reason: 'Could not read the date (use DD-MM-YYYY)' });
       continue;
     }
+    if (/^(weekly|daily)\s+rates?\s*[-–—:]\s*(grey|gray|finishing)/i.test(line)) continue;
     if (Object.values(RATE_GROUP_LABELS).some((l) => l.toLowerCase() === line.toLowerCase().replace(/[:\s]+$/, ''))) continue;
     // A template line left blank ("Tiles: ___") is skipped without complaint.
     const colon = line.search(/[:=]/);

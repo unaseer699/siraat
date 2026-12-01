@@ -5,7 +5,7 @@ import { sectionGroupOf, SECTION_GROUP_LABELS, SectionCategory, SectionGroup } f
 import { ProjectLayoutEntity, LayoutFloor, LayoutExtras } from './entities/project-layout.entity';
 import { ConstructionProjectService } from './construction-project.service';
 import { MarketRateService, CurrentMarketRate } from './market-rate.service';
-import { MARKET_RATE_ITEMS } from './market-rate-catalog';
+import { MARKET_RATE_ITEMS, staleDaysFor } from './market-rate-catalog';
 
 export type FinishLevel = 'BASIC' | 'STANDARD' | 'PREMIUM';
 export const FINISH_LEVELS: FinishLevel[] = ['BASIC', 'STANDARD', 'PREMIUM'];
@@ -368,6 +368,8 @@ export class ProjectForecastService {
     const structure_index_source: 'MARKET' | 'PURCHASES' | null =
       marketIndex !== null ? 'MARKET' : purchaseIndex !== null ? 'PURCHASES' : null;
 
+    // Only items that carry weight in the price index decide whether the forecast is stale.
+    const priced = market_rates.filter((m) => (MARKET_RATE_ITEMS.find((i) => i.key === m.key)?.ref_cost ?? 0) > 0);
     const ageDays = (now.getTime() - new Date(REFERENCE_DATE).getTime()) / 86_400_000;
     const base = {
       record_type: 'GENERATED' as const,
@@ -376,8 +378,8 @@ export class ProjectForecastService {
         date: REFERENCE_DATE,
         source: 'A completed 25 x 50 house, Islamabad (actual costs paid)',
       },
-      is_stale: market_rates.length > 0 ? market_rates.some((m) => m.age_days > MARKET_STALENESS_DAYS) : ageDays > STALENESS_THRESHOLD_DAYS,
-      staleness_threshold_days: market_rates.length > 0 ? MARKET_STALENESS_DAYS : STALENESS_THRESHOLD_DAYS,
+      is_stale: priced.length > 0 ? priced.some((m) => m.age_days > staleDaysFor(m.key)) : ageDays > STALENESS_THRESHOLD_DAYS,
+      staleness_threshold_days: priced.length > 0 ? Math.min(...priced.map((m) => staleDaysFor(m.key))) : STALENESS_THRESHOLD_DAYS,
       affiliation_disclosure: null,
     };
 
