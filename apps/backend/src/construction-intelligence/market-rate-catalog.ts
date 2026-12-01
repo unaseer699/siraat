@@ -52,17 +52,21 @@ const RAW_ITEMS: RawItem[] = [
   { key: 'PLUMBING_ROUGH_IN', label: 'Plumbing rough-in', group: 'SERVICES', unit: 'sqft', aliases: ['plumbing rough in', 'plumbing roughin', 'plumbing rough'], ref_cost: 0, ref_rate: 143.42 },
   { key: 'FALSE_CEILING', label: 'False ceiling', group: 'SERVICES', unit: 'sqft', aliases: ['false ceiling', 'ceiling', 'gypsum ceiling'], ref_cost: 245_000, ref_rate: null },
   // FINISHING
-  { key: 'TILES', label: 'Tiles', group: 'FINISHING', unit: 'sqft', aliases: ['tiles', 'tile', 'floor tiles', 'tiles material'], ref_cost: 694_750, ref_rate: null },
-  { key: 'CHIPS', label: 'Chips / mosaic', group: 'FINISHING', unit: 'sqft', aliases: ['chips', 'chip', 'mosaic', 'chips flooring'], ref_cost: 106_815, ref_rate: null },
-  { key: 'TILE_LABOUR', label: 'Tile labour', group: 'FINISHING', unit: 'sqft', aliases: ['tile labour', 'tiles labour', 'tile labor', 'tiling labour', 'labour tiles', 'labour tile'], ref_cost: 252_000, ref_rate: null },
-  { key: 'MARBLE', label: 'Marble / granite', group: 'FINISHING', unit: 'sqft', aliases: ['marble', 'granite', 'marble granite'], ref_cost: 192_000, ref_rate: null },
-  { key: 'WOOD', label: 'Wood', group: 'FINISHING', unit: 'cft', aliases: ['wood', 'timber', 'kikar', 'deodar', 'lakri'], ref_cost: 546_200, ref_rate: null },
+  { key: 'TILES', label: 'Tiles (floor & wall, material only)', group: 'FINISHING', unit: 'sqft', aliases: ['tiles', 'tile', 'floor tiles', 'tiles material', 'tiles floor wall', 'wall tiles'], ref_cost: 694_750, ref_rate: null },
+  { key: 'CHIPS', label: 'Chips / mosaic (material only)', group: 'FINISHING', unit: 'sqft', aliases: ['chips', 'chip', 'mosaic', 'chips flooring'], ref_cost: 106_815, ref_rate: null },
+  { key: 'CHIPS_LABOUR', label: 'Chips / mosaic labour', group: 'FINISHING', unit: 'sqft', aliases: ['chips labour', 'chip labour', 'mosaic labour', 'chips labor', 'labour chips'], ref_cost: 0, ref_rate: null },
+  { key: 'TILE_LABOUR', label: 'Tile labour (floor & wall)', group: 'FINISHING', unit: 'sqft', aliases: ['tile labour', 'tiles labour floor wall', 'tiles labour', 'tile labor', 'tiling labour', 'labour tiles', 'labour tile'], ref_cost: 252_000, ref_rate: null },
+  { key: 'ELEVATION_TILES', label: 'Elevation tiles (material only)', group: 'FINISHING', unit: 'sqft', aliases: ['elevation tiles', 'elevation tile', 'elevation tiles material', 'front elevation tiles', 'facade tiles', 'front tiles'], ref_cost: 0, ref_rate: null },
+  { key: 'ELEVATION_TILE_LABOUR', label: 'Elevation tile labour', group: 'FINISHING', unit: 'sqft', aliases: ['elevation tile labour', 'elevation tiles labour', 'elevation labour', 'elevation tile labor', 'front elevation labour', 'facade tile labour'], ref_cost: 0, ref_rate: null },
+  { key: 'MARBLE', label: 'Marble / granite (material only)', group: 'FINISHING', unit: 'sqft', aliases: ['marble', 'granite', 'marble granite'], ref_cost: 192_000, ref_rate: null },
+  { key: 'MARBLE_LABOUR', label: 'Marble / granite labour', group: 'FINISHING', unit: 'sqft', aliases: ['marble labour', 'granite labour', 'marble labor', 'marble fixing', 'marble fixing labour', 'labour marble'], ref_cost: 0, ref_rate: null },
+  { key: 'WOOD', label: 'Wood (material only)', group: 'FINISHING', unit: 'cft', aliases: ['wood', 'timber', 'kikar', 'deodar', 'lakri'], ref_cost: 546_200, ref_rate: null },
   { key: 'DOORS', label: 'Doors', group: 'FINISHING', unit: 'pc', aliases: ['door', 'doors'], ref_cost: 245_000, ref_rate: 15_000 },
   { key: 'SOIL_TEST', label: 'Soil test (per hole, 20 ft, with report)', group: 'SITE_OTHER', unit: 'lot', aliases: ['soil test', 'soil testing', 'soil test per hole'], ref_cost: 0, ref_rate: 9_000 },
   { key: 'WATER_BORING', label: 'Water boring (per ft)', group: 'SITE_OTHER', unit: 'rft', aliases: ['water boring', 'boring', 'tube well boring', 'boring per ft'], ref_cost: 0, ref_rate: 700 },
   { key: 'DOOR_HANDLE', label: 'Door handle (room door)', group: 'FINISHING', unit: 'pc', aliases: ['door handle', 'door handles', 'room door handle', 'handle'], ref_cost: 0, ref_rate: 1_300 },
   { key: 'MAIN_DOOR_HANDLE', label: 'Main door handle / lock', group: 'FINISHING', unit: 'pc', aliases: ['main door handle', 'main door handles', 'main door lock', 'main handle'], ref_cost: 0, ref_rate: 3_625 },
-  { key: 'CARPENTER_LABOUR', label: 'Carpenter labour', group: 'FINISHING', unit: 'sqft', aliases: ['carpenter labour', 'carpenter labor', 'wood labour', 'labour carpenter'], ref_cost: 130_000, ref_rate: null },
+  { key: 'CARPENTER_LABOUR', label: 'Carpenter labour (wood work)', group: 'FINISHING', unit: 'sqft', aliases: ['carpenter labour', 'carpenter labor', 'wood labour', 'labour carpenter'], ref_cost: 130_000, ref_rate: null },
   { key: 'ALUMINIUM_WINDOWS', label: 'Aluminium windows', group: 'FINISHING', unit: 'sqft', aliases: ['aluminium windows', 'aluminum windows', 'aluminium', 'aluminum', 'windows', 'window'], ref_cost: 462_000, ref_rate: 1_000 },
   { key: 'GATE', label: 'Gate', group: 'FINISHING', unit: 'lot', aliases: ['gate', 'main gate', 'iron gate', 'steel gate'], ref_cost: 97_250, ref_rate: 97_250 },
   { key: 'STAIR_RAILING', label: 'Stair railing', group: 'FINISHING', unit: 'lot', aliases: ['stair railing', 'stair grill', 'stairs railing', 'stair rail', 'stairs grill'], ref_cost: 60_000, ref_rate: 60_000 },
@@ -88,6 +92,8 @@ const RAW_ITEMS: RawItem[] = [
   { key: 'WARDROBES', label: 'Wardrobes / cupboards', group: 'FINISHING', unit: 'sqft', aliases: ['wardrobes', 'wardrobe', 'cupboards', 'cupboard', 'almari'], ref_cost: 0, ref_rate: null },
   { key: 'GLASS', label: 'Glass (doors, partitions)', group: 'FINISHING', unit: 'sqft', aliases: ['glass', 'glass work', 'glazing', 'shisha'], ref_cost: 0, ref_rate: null },
   { key: 'WOOD_POLISH_LABOUR', label: 'Wood polish labour', group: 'FINISHING', unit: 'sqft', aliases: ['wood polish', 'wood polish labour', 'polish labour', 'polish'], ref_cost: 0, ref_rate: null },
+  // Material and labour are always separate lines. Elevation (front facade) tile is its own pair because
+  // both its tile price and its fixing labour differ from floor and wall tile.
 ];
 
 // Cadence and stage for every item. A missing entry is a startup error (see the
@@ -125,6 +131,10 @@ const PLAN: Record<string, { cadence: RateCadence; stage: RateStage }> = {
   CHIPS: { cadence: 'WEEKLY', stage: 'FINISHING' },
   TILE_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
   TILE_ADHESIVE: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  ELEVATION_TILES: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  ELEVATION_TILE_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  CHIPS_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
+  MARBLE_LABOUR: { cadence: 'WEEKLY', stage: 'FINISHING' },
   MARBLE: { cadence: 'WEEKLY', stage: 'FINISHING' },
   WOOD: { cadence: 'WEEKLY', stage: 'FINISHING' },
   DOORS: { cadence: 'WEEKLY', stage: 'FINISHING' },
@@ -157,7 +167,12 @@ export const RATE_GROUP_LABELS: Record<RateGroup, string> = {
   SITE_OTHER: 'Site & other',
 };
 
-export const UNIT_WORDS: Record<string, RateUnit | 'ton'> = {
+// 'sqm' is a square metre; 'meter' is ambiguous and read as a square metre for
+// area items (tiles) or a running metre for length items.
+export type ParsedUnit = RateUnit | 'ton' | 'sqm' | 'meter';
+export const SQFT_PER_SQM = 10.7639;
+export const FT_PER_METRE = 3.28084;
+export const UNIT_WORDS: Record<string, ParsedUnit> = {
   bag: 'bag', bags: 'bag',
   pc: 'pc', pcs: 'pc', piece: 'pc', pieces: 'pc', each: 'pc', no: 'pc', nos: 'pc', door: 'pc',
   cft: 'cft', cuft: 'cft', cubicft: 'cft',
@@ -167,10 +182,12 @@ export const UNIT_WORDS: Record<string, RateUnit | 'ton'> = {
   rft: 'rft', rf: 'rft', ft: 'rft', runningft: 'rft', runningfoot: 'rft', rfeet: 'rft',
   roll: 'roll', rolls: 'roll',
   set: 'set', sets: 'set',
+  sqm: 'sqm', sqmt: 'sqm', sqmtr: 'sqm', sqmeter: 'sqm', sqmeters: 'sqm', sqmetre: 'sqm', squaremeter: 'sqm', squaremeters: 'sqm', squaremetre: 'sqm',
+  meter: 'meter', meters: 'meter', metre: 'meter', metres: 'meter', mtr: 'meter', mtrs: 'meter',
   lot: 'lot', hole: 'lot', holes: 'lot', lumpsum: 'lot', lump: 'lot', ls: 'lot', lumpsump: 'lot',
 };
 
-export function normaliseUnit(raw: string): RateUnit | 'ton' | null {
+export function normaliseUnit(raw: string): ParsedUnit | null {
   const k = raw.toLowerCase().replace(/[^a-z]/g, '');
   return UNIT_WORDS[k] ?? null;
 }

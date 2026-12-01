@@ -71,7 +71,7 @@ describe('market rate cadence and templates', () => {
     const partial = all.filter((c) => c.key !== 'CEMENT' && c.key !== 'TILES').map((c) => (c.key === 'STEEL' ? { ...c, age_days: 2 } : c));
     const text = formatDue(dueItems(partial));
     expect(text).toContain('Daily: Cement (no rate yet), Steel (2 days old)');
-    expect(text).toContain('Weekly, finishing: Tiles (no rate yet)');
+    expect(text).toContain('Weekly, finishing: Tiles (floor & wall, material only) (no rate yet)');
     expect(text).not.toContain('Weekly, grey');
   });
 });
@@ -100,5 +100,43 @@ describe('rate commands', () => {
     const r = parseMarketRateMessage('Weekly Rates - Grey Structure\nDate: 01-12-2026\nExcavation (khudai): 14 /cft\nShuttering labour: 45 /sqft');
     expect(r.rejected).toEqual([]);
     expect(r.lines.map((l) => l.item.key)).toEqual(['EXCAVATION', 'SHUTTERING_LABOUR']);
+  });
+});
+
+describe('material and labour are separate lines', () => {
+  it('reads the user example: tile 2000 per metre, floor labour 50, elevation labour 110', () => {
+    const r = parseMarketRateMessage('Weekly Rates - Finishing\nTiles: 2000 /sqm\nTile labour: 50 /sqft\nElevation tile labour: 110 /sqft');
+    expect(r.rejected).toEqual([]);
+    const by = Object.fromEntries(r.lines.map((l) => [l.item.key, l.rate]));
+    expect(by.TILES).toBeCloseTo(185.81, 2);
+    expect(by.TILE_LABOUR).toBe(50);
+    expect(by.ELEVATION_TILE_LABOUR).toBe(110);
+  });
+
+  it('"per meter" means square metre for tiles and running metre for length items', () => {
+    const t = parseMarketRateMessage('Daily Rates\nElevation tiles: 3000 per meter');
+    expect(t.lines[0].item.key).toBe('ELEVATION_TILES');
+    expect(t.lines[0].rate).toBeCloseTo(278.71, 2);
+    const p = parseMarketRateMessage('Weekly Rates\nPlumbing pipes & fittings: 500 /meter');
+    expect(p.lines[0].rate).toBeCloseTo(152.4, 1);
+  });
+
+  it('a square-metre rate is refused for items not priced by area', () => {
+    const r = parseMarketRateMessage('Daily Rates\nCement: 1300 /sqm');
+    expect(r.lines).toEqual([]);
+    expect(r.rejected).toHaveLength(1);
+  });
+
+  it('every material that has a labour rate has its own labour line', () => {
+    const keys = new Set(MARKET_RATE_ITEMS.map((i) => i.key));
+    for (const k of ['TILES', 'TILE_LABOUR', 'ELEVATION_TILES', 'ELEVATION_TILE_LABOUR', 'CHIPS', 'CHIPS_LABOUR', 'MARBLE', 'MARBLE_LABOUR', 'WOOD', 'CARPENTER_LABOUR', 'WOOD_POLISH_LABOUR', 'PAINT_MATERIAL', 'PAINT_LABOUR']) {
+      expect(keys.has(k)).toBe(true);
+    }
+  });
+
+  it('new labour and elevation lines carry no forecast weight', () => {
+    for (const k of ['ELEVATION_TILES', 'ELEVATION_TILE_LABOUR', 'CHIPS_LABOUR', 'MARBLE_LABOUR']) {
+      expect(MARKET_RATE_ITEMS.find((i) => i.key === k)!.ref_cost).toBe(0);
+    }
   });
 });

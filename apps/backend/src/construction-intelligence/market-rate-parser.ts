@@ -1,4 +1,4 @@
-import { findMarketRateItem, MarketRateItem, normaliseUnit, RATE_GROUP_LABELS, RateTemplateKind } from './market-rate-catalog';
+import { FT_PER_METRE, SQFT_PER_SQM, findMarketRateItem, MarketRateItem, normaliseUnit, RATE_GROUP_LABELS, RateTemplateKind } from './market-rate-catalog';
 
 export interface ParsedRateLine {
   item: MarketRateItem;
@@ -116,6 +116,9 @@ export function parseMarketRateMessage(text: string): ParsedMarketRate {
       continue;
     }
     if (unit === 'ton' && item.unit === 'kg') rate = rate / 1000;
+    // Tiles and other area items are often quoted per square metre; stored per sq ft.
+    else if ((unit === 'sqm' || unit === 'meter') && item.unit === 'sqft') rate = rate / SQFT_PER_SQM;
+    else if (unit === 'meter' && item.unit === 'rft') rate = rate / FT_PER_METRE;
     else if (unit && unit !== item.unit) {
       rejected.push({ raw: rawLine, reason: `${item.label} is priced per ${item.unit}, not per ${unitRaw}` });
       continue;
