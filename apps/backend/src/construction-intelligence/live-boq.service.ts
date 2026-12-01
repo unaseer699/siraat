@@ -1,8 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { BoqItemKey, BoqFloors, BoqResponse, FinishLevel } from '@siraat/shared-types';
 import { ConstructionProjectService } from './construction-project.service';
 import { ProjectForecastService } from './project-forecast.service';
 import { EstimatesService } from './estimates.service';
+import { MarketRateService } from './market-rate.service';
+import { SQFT_PER_SQM } from './market-rate-catalog';
 import { BOQ_ITEM_LABELS, BOQ_ITEM_UNITS, ESTIMATE_STALENESS_THRESHOLD_DAYS, matchBoqItemKey, round2 } from './boq-catalog';
 
 // LIVE BOQ — one project's real purchases set against the reviewed BOQ
@@ -31,8 +33,19 @@ const EXPENSE_UNIT_FACTORS: Partial<Record<BoqItemKey, Record<string, number>>> 
 // Design bricks (decorative) are not part of the structural brick count.
 const NOT_STRUCTURAL = /design|kinghar/i;
 
+// Tiles are not a BOQ item (no planned quantity), but they are tracked from
+// purchases. Material and labour stay separate: tile material is bought by the
+// meter (a square metre), tile labour is paid per sq ft.
+export function tileKindOf(description: string, kind: string | null): 'TILES' | 'TILE_LABOUR' | null {
+  if (!/tile|tiling/i.test(description)) return null;
+  if (/adhesive|glue|grout|fix\b|cement|elevation/i.test(description) && !/labou?r/i.test(description)) return null;
+  if (kind === 'FEE') return null;
+  if (kind === 'LABOUR' || /labou?r|mistri|fitting|laying/i.test(description)) return 'TILE_LABOUR';
+  return 'TILES';
+}
+
 export interface LiveBoqLine {
-  item_key: BoqItemKey;
+  item_key: string;
   item_name: string;
   unit: string;
   planned_quantity: number | null;
@@ -46,6 +59,8 @@ export interface LiveBoqLine {
   rate_date: string | null;
   remaining_cost: number | null;
   projected_cost: number | null;
+  // Tiles are bought by the meter: the same figures in meters (1 meter = 1 square metre).
+  alt?: { unit: string; bought_quantity: number; average_paid_rate: number | null; today_rate: number | null };
 }
 
 export interface LiveBoqResponse {
@@ -93,6 +108,7 @@ export class LiveBoqService {
     private readonly projects: ConstructionProjectService,
     private readonly forecast: ProjectForecastService,
     private readonly estimates: EstimatesService,
+    @Optional() private readonly marketRates?: MarketRateService,
   ) {}
 
   async get(projectId: string): Promise<LiveBoqResponse | null> {
@@ -120,12 +136,28 @@ export class LiveBoqService {
 
     // Real purchases, ACTIVE only, matched to a BOQ item by description + unit.
     const bought = new Map<BoqItemKey, { qty: number; amount: number }>();
+    const tiles = new Map<'TILES' | 'TILE_LABOUR', { sqft: number; amount: number }>();
     const derived: string[] = [];
     let untrackedCount = 0;
     let untrackedAmount = 0;
     for (const s of full.sections) {
       for (const e of s.expenses ?? []) {
         if (e.status !== 'ACTIVE') continue;
+        const tile = tileKindOf(e.description, e.kind);
+        if (tile) {
+          const f = e.unit === 'SQM' ? SQFT_PER_SQM : e.unit === 'SFT' ? 1 : null;
+          if (!e.quantity || !(e.quantity > 0) || f === null) {
+            untrackedCount += 1;
+            untrackedAmount += e.amount;
+          } else {
+            const cur = tiles.get(tile) ?? { sqft: 0, amount: 0 };
+            cur.sqft += e.quantity * f;
+            cur.amount += e.amount;
+            tiles.set(tile, cur);
+            derived.push(e.id);
+          }
+          continue;
+        }
         const key = matchBoqItemKey(e.description);
         if (!key || NOT_STRUCTURAL.test(e.description)) continue;
         if (e.kind === 'LABOUR' && key !== 'EXCAVATION') continue;
@@ -173,6 +205,44 @@ export class LiveBoqService {
     }
     const order = Object.keys(BOQ_ITEM_LABELS);
     lines.sort((a, b) => order.indexOf(a.item_key) - order.indexOf(b.item_key));
+    if (tiles.size > 0) {
+      let market: Awaited<ReturnType<MarketRateService['currentRates']>> = [];
+      try {
+        market = (await this.marketRates?.currentRates()) ?? [];
+      } catch {
+        market = [];
+      }
+      for (const [k, t] of tiles) {
+        const m = market.find((x) => x.key === k);
+        const avg = t.sqft > 0 ? round2(t.amount / t.sqft) : null;
+        lines.push({
+          item_key: k,
+          item_name: k === 'TILES' ? 'Tiles, material (bought by the meter)' : 'Tile labour (per sq ft)',
+          unit: 'sq ft',
+          planned_quantity: null,
+          bought_quantity: round2(t.sqft),
+          remaining_quantity: null,
+          over_plan_quantity: 0,
+          spent: round2(t.amount),
+          average_paid_rate: avg,
+          today_rate: m ? m.rate : null,
+          rate_source: m ? 'Siraat daily market rates' : null,
+          rate_date: m ? m.rate_date : null,
+          remaining_cost: null,
+          projected_cost: null,
+          ...(k === 'TILES'
+            ? {
+                alt: {
+                  unit: 'meter',
+                  bought_quantity: round2(t.sqft / SQFT_PER_SQM),
+                  average_paid_rate: avg === null ? null : round2(t.amount / (t.sqft / SQFT_PER_SQM)),
+                  today_rate: m ? round2(m.rate * SQFT_PER_SQM) : null,
+                },
+              }
+            : {}),
+        });
+      }
+    }
 
     const priced = lines.filter((l) => l.remaining_cost !== null);
     const withoutRate = lines.filter((l) => l.planned_quantity !== null && l.remaining_cost === null).length;
@@ -183,6 +253,7 @@ export class LiveBoqService {
     const notes: string[] = [
       'Remaining quantity is planned quantity minus what has been bought. Buying is not the same as using, and the planned quantities come from one reference house, so treat the remaining figures as a guide.',
     ];
+    if (tiles.size > 0) notes.push('Tiles have no planned quantity (it depends on the floor plan), so they show what has been bought and what it cost. Tile material is shown per sq ft and per meter; labour is per sq ft.');
     if (!input) notes.push('The project layout is not confirmed yet, so planned quantities are not shown. Purchases are still listed.');
     if (est === null && input) notes.push('Planned quantities could not be computed for this project.');
     if (untrackedCount > 0) notes.push(`${untrackedCount} purchase${untrackedCount === 1 ? '' : 's'} (PKR ${Math.round(untrackedAmount).toLocaleString()}) look like BOQ items but have no quantity or a unit that cannot be matched, so they are not counted above.`);

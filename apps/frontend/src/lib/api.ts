@@ -1802,6 +1802,7 @@ export interface LiveBoqLine {
   rate_date: string | null;
   remaining_cost: number | null;
   projected_cost: number | null;
+  alt?: { unit: string; bought_quantity: number; average_paid_rate: number | null; today_rate: number | null };
 }
 export interface LiveBoq {
   state: 'FULL' | 'DEGRADED_SUCCESS' | 'NOT_COVERED';

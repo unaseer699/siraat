@@ -58,12 +58,12 @@ export default function LiveBoqCard({ projectId }: { projectId: string }) {
                 </td>
                 {hasPlan && <td>{l.planned_quantity !== null ? qty(l.planned_quantity) : '—'}</td>}
                 <td>
-                  {qty(l.bought_quantity)}
+                  {l.alt ? `${qty(l.alt.bought_quantity)} ${l.alt.unit} (${qty(l.bought_quantity)} ${l.unit})` : qty(l.bought_quantity)}
                   {l.over_plan_quantity > 0 && <span style={{ color: '#b45309', fontSize: '11px' }}> +{qty(l.over_plan_quantity)} over</span>}
                 </td>
                 {hasPlan && <td>{l.remaining_quantity !== null ? qty(l.remaining_quantity) : '—'}</td>}
-                <td>{l.average_paid_rate !== null ? pkr(l.average_paid_rate) : '—'}</td>
-                <td>{l.today_rate !== null ? pkr(l.today_rate) : 'no rate'}</td>
+                <td>{l.average_paid_rate !== null ? pkr(l.alt?.average_paid_rate ?? l.average_paid_rate) + (l.alt ? ` /${l.alt.unit}` : '') : '—'}</td>
+                <td>{l.today_rate !== null ? pkr(l.alt?.today_rate ?? l.today_rate) + (l.alt ? ` /${l.alt.unit}` : '') : 'no rate'}</td>
                 {hasPlan && <td>{l.remaining_cost !== null ? pkr(l.remaining_cost) : '—'}</td>}
               </tr>
             ))}

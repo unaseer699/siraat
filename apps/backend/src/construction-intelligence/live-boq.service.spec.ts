@@ -1,4 +1,4 @@
-import { LiveBoqService, layoutToBoqInput } from './live-boq.service';
+import { LiveBoqService, layoutToBoqInput, tileKindOf } from './live-boq.service';
 
 const lineItem = (key: string, quantity: number, rate: number | null, available = true) => ({
   item_key: key,
@@ -18,7 +18,7 @@ const lineItem = (key: string, quantity: number, rate: number | null, available 
 
 const expense = (o: Record<string, unknown>) => ({ id: `e-${Math.random()}`, status: 'ACTIVE', kind: 'MATERIAL', amount: 0, quantity: null, unit: null, description: '', ...o });
 
-function build(opts: { expenses: any[]; layout?: any; est?: any; city?: string | null }) {
+function build(opts: { expenses: any[]; layout?: any; est?: any; city?: string | null; market?: any[] }) {
   const projects = {
     getProjectWithSectionsAndExpenses: jest.fn().mockResolvedValue({
       id: 'p1',
@@ -29,7 +29,8 @@ function build(opts: { expenses: any[]; layout?: any; est?: any; city?: string |
   };
   const forecast = { getLayout: jest.fn().mockResolvedValue(opts.layout ?? null) };
   const estimates = { getEstimate: jest.fn().mockResolvedValue(opts.est ?? { state: 'NOT_COVERED' }) };
-  return { svc: new LiveBoqService(projects as any, forecast as any, estimates as any), estimates };
+  const marketRates = { currentRates: jest.fn().mockResolvedValue(opts.market ?? []) };
+  return { svc: new LiveBoqService(projects as any, forecast as any, estimates as any, marketRates as any), estimates };
 }
 
 const layout = { status: 'CONFIRMED', finish_level: 'STANDARD', floors: [{ name: 'Ground', area_sqft: 1125 }, { name: 'First', area_sqft: 1125 }] };
@@ -135,5 +136,47 @@ describe('LiveBoqService', () => {
   it('returns NOT_COVERED when there is neither a layout nor purchases', async () => {
     const { svc } = build({ expenses: [] });
     expect((await svc.get('p1'))!.state).toBe('NOT_COVERED');
+  });
+});
+
+describe('tiles in the live BOQ', () => {
+  it('classifies tile material and tile labour separately', () => {
+    expect(tileKindOf('Floor tiles ground floor', 'MATERIAL')).toBe('TILES');
+    expect(tileKindOf('Tile labour', 'LABOUR')).toBe('TILE_LABOUR');
+    expect(tileKindOf('Tile fitting mistri', null)).toBe('TILE_LABOUR');
+    expect(tileKindOf('Tile adhesive 20 bags', 'MATERIAL')).toBeNull();
+    expect(tileKindOf('Cement', 'MATERIAL')).toBeNull();
+  });
+
+  it('converts meters to sq ft, keeps labour per sq ft, and shows the meter figures', async () => {
+    const { svc } = build({
+      expenses: [
+        expense({ description: 'Floor tiles', quantity: 200, unit: 'SQM', amount: 400000 }),
+        expense({ description: 'Tile labour', kind: 'LABOUR', quantity: 2152.78, unit: 'SFT', amount: 107639 }),
+      ],
+      market: [
+        { key: 'TILES', rate: 185.81, rate_date: '2026-12-01' },
+        { key: 'TILE_LABOUR', rate: 50, rate_date: '2026-12-01' },
+      ],
+    });
+    const r = (await svc.get('p1'))!;
+    const tiles = r.lines.find((l) => l.item_key === 'TILES')!;
+    expect(tiles.bought_quantity).toBeCloseTo(2152.78, 2);
+    expect(tiles.alt!.bought_quantity).toBe(200);
+    expect(tiles.alt!.average_paid_rate).toBe(2000);
+    expect(tiles.alt!.today_rate).toBeCloseTo(2000, 0);
+    expect(tiles.planned_quantity).toBeNull();
+    const labour = r.lines.find((l) => l.item_key === 'TILE_LABOUR')!;
+    expect(labour.bought_quantity).toBeCloseTo(2152.78, 2);
+    expect(labour.average_paid_rate).toBe(50);
+    expect(labour.alt).toBeUndefined();
+    expect(r.totals.spent).toBe(507639);
+  });
+
+  it('a tile purchase in an unusable unit is reported as untracked, not dropped', async () => {
+    const { svc } = build({ expenses: [expense({ description: 'Tiles', quantity: 40, unit: 'PCS', amount: 90000 })] });
+    const r = (await svc.get('p1'))!;
+    expect(r.untracked.count).toBe(1);
+    expect(r.untracked.amount).toBe(90000);
   });
 });
