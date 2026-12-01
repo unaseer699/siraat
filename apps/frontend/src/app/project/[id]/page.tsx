@@ -15,6 +15,7 @@ import WhatsappBadge from '@/components/WhatsappBadge';
 import VendorLabel from '@/components/VendorLabel';
 import Boq5MarlaPanel from '@/components/Boq5MarlaPanel';
 import ForecastCard from '@/components/ForecastCard';
+import LiveBoqCard from '@/components/LiveBoqCard';
 import ProjectDocumentsCard from '@/components/ProjectDocumentsCard';
 
 interface Props {
@@ -244,6 +245,8 @@ export default function ProjectDashboardPage({ params: routeParams }: Props) {
         </div>
 
         <ForecastCard projectId={project.id} />
+
+        <LiveBoqCard projectId={project.id} />
 
         {usedCategories.length > 1 && (
           <div className="no-print" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>

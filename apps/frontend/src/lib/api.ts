@@ -1776,6 +1776,40 @@ export async function fetchOwnerForecast(projectId: string): Promise<ProjectFore
   return apiFetch(`/v1/construction-intelligence/projects/${projectId}/forecast`);
 }
 
+export interface LiveBoqLine {
+  item_key: string;
+  item_name: string;
+  unit: string;
+  planned_quantity: number | null;
+  bought_quantity: number;
+  remaining_quantity: number | null;
+  over_plan_quantity: number;
+  spent: number;
+  average_paid_rate: number | null;
+  today_rate: number | null;
+  rate_source: string | null;
+  rate_date: string | null;
+  remaining_cost: number | null;
+  projected_cost: number | null;
+}
+export interface LiveBoq {
+  state: 'FULL' | 'DEGRADED_SUCCESS' | 'NOT_COVERED';
+  project: { id: string; name: string; city: string; area_sqft: number | null; floors: number | null; basement: boolean; finish_level: string | null } | null;
+  lines: LiveBoqLine[];
+  totals: { spent: number; remaining_cost: number | null; projected_cost: number | null; lines_without_rate: number };
+  untracked: { count: number; amount: number };
+  confidence_score: number;
+  is_stale: boolean;
+  staleness_threshold_days: number;
+  affiliation_disclosure: string | null;
+  notes: string[];
+  computed_at: string;
+}
+
+export async function fetchLiveBoq(projectId: string): Promise<LiveBoq> {
+  return apiFetch(`/v1/construction-intelligence/projects/${projectId}/live-boq`);
+}
+
 export interface WhatsappDiagnosis {
   configured: { token_set: boolean; phone_number_id_set: boolean; phone_number_id_tail: string | null };
   phone_number_check: { ok: boolean; status: number | null; body: string };
