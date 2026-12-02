@@ -5,6 +5,10 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
   fetchProjectDashboard,
   fetchOwnerBills,
+  fetchOwnerForecast,
+  fetchLiveBoq,
+  type ProjectForecast,
+  type LiveBoq,
   type ExpenseBill,
   type ProjectWithSectionsAndExpenses,
   type ExpenseResult,
@@ -166,6 +170,25 @@ export default function ProjectDashboardPage({ params: routeParams }: Props) {
     fetchOwnerBills(params.id).then(setBills).catch(() => setBills([]));
   }, [params.id]);
 
+  // Data for the printed report. The Print button waits until both lookups
+  // have finished, so the PDF never prints before the forecast has arrived.
+  const [reportFc, setReportFc] = useState<ProjectForecast | null>(null);
+  const [reportBoq, setReportBoq] = useState<LiveBoq | null>(null);
+  const [reportReady, setReportReady] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    setReportReady(false);
+    Promise.allSettled([fetchOwnerForecast(params.id), fetchLiveBoq(params.id)]).then(([f, b]) => {
+      if (cancelled) return;
+      setReportFc(f.status === 'fulfilled' && f.value.state === 'FULL' ? (f.value as ProjectForecast) : null);
+      setReportBoq(b.status === 'fulfilled' && b.value.state !== 'NOT_COVERED' ? b.value : null);
+      setReportReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [params.id]);
+
   // Filters affect which line items are shown, not the headline running
   // total above — that always reflects the whole project, matching the real
   // sheet. Kept deliberately simple per the "nice-to-have" scope note.
@@ -207,7 +230,7 @@ export default function ProjectDashboardPage({ params: routeParams }: Props) {
     <main style={pageStyle}>
       <style>{PRINT_CSS}</style>
       {/* The printed PDF is a separate, plain-language report; the screen view is hidden when printing. */}
-      <ProjectPrintReport project={project} bills={bills} />
+      <ProjectPrintReport project={project} bills={bills} fc={reportFc} boq={reportBoq} />
       <div className="no-print" style={{ width: '100%', maxWidth: showBoq ? '1080px' : '640px', display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'flex-start', justifyContent: 'center' }}>
       <div style={{ flex: '1 1 440px', maxWidth: '640px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
@@ -220,8 +243,14 @@ export default function ProjectDashboardPage({ params: routeParams }: Props) {
               Started {formatDate(project.start_date)} · {project.status.replace('_', ' ')}
             </p>
           </div>
-          <button type="button" className="no-print" onClick={() => window.print()} style={printButtonStyle}>
-            Download / Print PDF
+          <button
+            type="button"
+            className="no-print"
+            disabled={!reportReady}
+            onClick={() => window.print()}
+            style={{ ...printButtonStyle, opacity: reportReady ? 1 : 0.6 }}
+          >
+            {reportReady ? 'Download / Print PDF' : 'Preparing report…'}
           </button>
         </div>
 

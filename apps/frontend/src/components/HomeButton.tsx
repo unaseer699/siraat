@@ -53,6 +53,7 @@ export function HomeButton() {
 export function AppHeader() {
   return (
     <header
+      className="app-header"
       style={{
         position: 'sticky',
         top: 0,

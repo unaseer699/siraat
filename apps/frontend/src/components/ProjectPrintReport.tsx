@@ -1,9 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
-  fetchLiveBoq,
-  fetchOwnerForecast,
   type ExpenseBill,
   type LiveBoq,
   type ProjectForecast,
@@ -86,21 +84,14 @@ function groupOfCategory(category: string) {
 export default function ProjectPrintReport({
   project,
   bills,
+  fc,
+  boq,
 }: {
   project: ProjectWithSectionsAndExpenses;
   bills: ExpenseBill[];
+  fc: ProjectForecast | null;
+  boq: LiveBoq | null;
 }) {
-  const [fc, setFc] = useState<ProjectForecast | null>(null);
-  const [boq, setBoq] = useState<LiveBoq | null>(null);
-
-  useEffect(() => {
-    fetchOwnerForecast(project.id)
-      .then((r) => setFc(r.state === 'FULL' ? (r as ProjectForecast) : null))
-      .catch(() => setFc(null));
-    fetchLiveBoq(project.id)
-      .then((r) => setBoq(r.state === 'NOT_COVERED' ? null : r))
-      .catch(() => setBoq(null));
-  }, [project.id]);
 
   const total = project.total;
   const sections = useMemo(
@@ -286,6 +277,7 @@ export default function ProjectPrintReport({
 const REPORT_CSS = `
 .rp { display: none; }
 @media print {
+  .app-header { display: none !important; }
   .rp { display: block !important; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color: #111; font-size: 12px; line-height: 1.45; }
   .rp * { box-sizing: border-box; }
   .rp-frame { width: 100%; border-collapse: collapse; }
