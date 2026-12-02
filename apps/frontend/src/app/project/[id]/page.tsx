@@ -17,6 +17,7 @@ import Boq5MarlaPanel from '@/components/Boq5MarlaPanel';
 import ForecastCard from '@/components/ForecastCard';
 import LiveBoqCard from '@/components/LiveBoqCard';
 import ProjectDocumentsCard from '@/components/ProjectDocumentsCard';
+import ProjectPrintReport from '@/components/ProjectPrintReport';
 
 interface Props {
   params: { id: string };
@@ -205,7 +206,9 @@ export default function ProjectDashboardPage({ params: routeParams }: Props) {
   return (
     <main style={pageStyle}>
       <style>{PRINT_CSS}</style>
-      <div style={{ width: '100%', maxWidth: showBoq ? '1080px' : '640px', display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'flex-start', justifyContent: 'center' }}>
+      {/* The printed PDF is a separate, plain-language report; the screen view is hidden when printing. */}
+      <ProjectPrintReport project={project} bills={bills} />
+      <div className="no-print" style={{ width: '100%', maxWidth: showBoq ? '1080px' : '640px', display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'flex-start', justifyContent: 'center' }}>
       <div style={{ flex: '1 1 440px', maxWidth: '640px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
           <div>
@@ -317,9 +320,9 @@ export default function ProjectDashboardPage({ params: routeParams }: Props) {
   );
 }
 
-// Print / Save-as-PDF: the browser prints the page exactly as shown (current
-// filters included) minus the controls. Users choose "Save as PDF" in the
-// print dialog to download.
+// Print / Save-as-PDF: the browser prints ProjectPrintReport (a plain-language
+// report of the whole project) and hides this screen view. Users choose
+// "Save as PDF" in the print dialog to download.
 const PRINT_CSS = `
 .print-only { display: none; }
 @media print {
@@ -330,7 +333,6 @@ const PRINT_CSS = `
   details > summary { list-style: none; }
   details { break-inside: avoid; }
 }
-@page { margin: 14mm; }
 `;
 
 const printButtonStyle: CSSProperties = {
