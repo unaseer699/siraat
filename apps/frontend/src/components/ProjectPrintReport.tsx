@@ -33,8 +33,6 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-const qty = (n: number) => (Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 100) / 100).toLocaleString('en-PK');
-
 const GROUP_MEANING: Record<string, string> = {
   LAND: 'Buying the plot, transfer fees, taxes, and government approvals needed before building starts.',
   STRUCTURE:
@@ -81,13 +79,6 @@ function confidenceWords(score: number): string {
   return 'Low';
 }
 
-function vsToday(paid: number | null, today: number | null): string {
-  if (paid === null || today === null || today <= 0) return '—';
-  const diff = Math.round(((paid - today) / today) * 100);
-  if (Math.abs(diff) <= 5) return 'About the same';
-  return diff > 0 ? `${diff}% above today` : `${Math.abs(diff)}% below today`;
-}
-
 function groupOfCategory(category: string) {
   return SECTION_CATEGORY_OPTIONS.find((o) => o.value === category)?.group ?? 'SITE_OTHER';
 }
@@ -129,11 +120,14 @@ export default function ProjectPrintReport({
   const today = formatDate(new Date().toISOString());
   const forecastPct = fc && fc.forecast_total > 0 ? Math.min(100, Math.round((fc.spent_total / fc.forecast_total) * 100)) : null;
   const remaining = fc ? Math.max(fc.forecast_total - fc.spent_total, 0) : null;
-  const boughtLines = (boq?.lines ?? []).filter((l) => l.bought_quantity > 0 || l.spent > 0);
   
   return (
     <div className="rp">
       <style>{REPORT_CSS}</style>
+      <table className="rp-frame">
+        <thead className="rp-top"><tr><td className="rp-cell"><div className="rp-space" /></td></tr></thead>
+        <tfoot className="rp-bottom"><tr><td className="rp-cell"><div className="rp-space" /></td></tr></tfoot>
+        <tbody><tr><td className="rp-cell">
 
       <header className="rp-head">
         <div className="rp-brand">
@@ -227,50 +221,8 @@ export default function ProjectPrintReport({
         </section>
       )}
 
-      {boughtLines.length > 0 && (
-        <section className="rp-section">
-          <h2>3. What you bought</h2>
-          <p className="rp-small">“Today’s rate” is the latest market price Siraat has. Prices differ by supplier and day.</p>
-          <table className="rp-table">
-            <thead>
-              <tr>
-                <th>Item</th>
-                <th className="rp-num">Bought</th>
-                <th className="rp-num">Still to buy</th>
-                <th className="rp-num">You paid (avg)</th>
-                <th className="rp-num">Today’s rate</th>
-                <th>Compared with today</th>
-              </tr>
-            </thead>
-            <tbody>
-              {boughtLines.map((l) => (
-                <tr key={l.item_key}>
-                  <td>{l.item_name}</td>
-                  <td className="rp-num">
-                    {qty(l.bought_quantity)} {l.unit}
-                    {l.alt && l.alt.bought_quantity > 0 && (
-                      <div className="rp-small">{qty(l.alt.bought_quantity)} {l.alt.unit}</div>
-                    )}
-                  </td>
-                  <td className="rp-num">{l.remaining_quantity !== null ? `${qty(Math.max(l.remaining_quantity, 0))} ${l.unit}` : '—'}</td>
-                  <td className="rp-num">{l.average_paid_rate !== null ? pkr(l.average_paid_rate) : '—'}</td>
-                  <td className="rp-num">{l.today_rate !== null ? pkr(l.today_rate) : '—'}</td>
-                  <td>{vsToday(l.average_paid_rate, l.today_rate)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {boq && boq.untracked.count > 0 && (
-            <p className="rp-small">
-              {boq.untracked.count} other purchases ({pkr(boq.untracked.amount)}) are in the payment list below but are not matched
-              to an item here.
-            </p>
-          )}
-        </section>
-      )}
-
       <section className="rp-section">
-        <h2>{boughtLines.length > 0 ? '4' : '3'}. Every payment</h2>
+        <h2>3. Every payment</h2>
         {sections.length === 0 && <p className="rp-plain">No payments recorded yet.</p>}
         {sections.map((s) => (
           <div key={s.id} className="rp-pay">
@@ -325,7 +277,8 @@ export default function ProjectPrintReport({
         {boq?.affiliation_disclosure && boq.affiliation_disclosure !== fc?.affiliation_disclosure ? ` ${boq.affiliation_disclosure}` : ''}
       </p>
 
-      <footer className="rp-foot">Prepared by Siraat · siraat-frontend.vercel.app · {today}</footer>
+        </td></tr></tbody>
+      </table>
     </div>
   );
 }
@@ -335,6 +288,11 @@ const REPORT_CSS = `
 @media print {
   .rp { display: block !important; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color: #111; font-size: 12px; line-height: 1.45; }
   .rp * { box-sizing: border-box; }
+  .rp-frame { width: 100%; border-collapse: collapse; }
+  .rp-top { display: table-header-group; }
+  .rp-bottom { display: table-footer-group; }
+  .rp-cell { padding: 0 12mm; }
+  .rp-space { height: 14mm; }
   .rp h1, .rp h2 { margin: 0; }
   .rp-head { border-bottom: 4px solid #0f766e; padding-bottom: 10px; margin-bottom: 14px; }
   .rp-brand { display: flex; align-items: baseline; gap: 10px; }
@@ -374,7 +332,6 @@ const REPORT_CSS = `
   .rp-table-tight td { padding: 4px 6px 4px 0; }
   .rp-grand { display: flex; justify-content: space-between; margin-top: 14px; padding: 8px 10px; background: #0f766e; color: #fff; border-radius: 4px; font-size: 13px; font-weight: 800; break-inside: avoid; }
   .rp-disclaimer { font-size: 10px; color: #555; margin: 14px 0 0; }
-  .rp-foot { margin-top: 10px; padding-top: 6px; border-top: 1px solid #ccc; font-size: 10px; color: #666; text-align: center; }
   main { padding: 0 !important; min-height: 0 !important; display: block !important; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
