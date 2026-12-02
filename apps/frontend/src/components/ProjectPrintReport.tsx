@@ -75,21 +75,6 @@ const SECTION_MEANING: Record<string, string> = {
   MISCELLANEOUS: 'Other costs that do not belong to a section above.',
 };
 
-const GLOSSARY: { term: string; meaning: string }[] = [
-  { term: 'Grey structure', meaning: 'The bare building: foundation, columns, walls and roof, before any finishing.' },
-  { term: 'Finishing', meaning: 'Everything after the grey structure: plaster, tiles, paint, doors, windows, kitchen.' },
-  { term: 'Material', meaning: 'Things you buy: cement, bricks, steel, tiles.' },
-  { term: 'Labour (mazdoori)', meaning: 'What you pay people to do the work, separate from the material.' },
-  { term: 'Shuttering', meaning: 'Temporary moulds that hold wet concrete in shape until it hardens.' },
-  { term: 'Saria / Steel', meaning: 'Steel bars inside concrete. Bought by weight (kg or ton).' },
-  { term: 'Eent / Bricks', meaning: 'Wall bricks, counted in pieces.' },
-  { term: 'Reti and Bajri', meaning: 'Sand and crushed stone, used to make concrete.' },
-  { term: 'Sq ft', meaning: 'Square feet, the usual measure of covered area and of tile and paint work.' },
-  { term: 'Lakh / Crore', meaning: '1 lakh = 100,000. 1 crore = 10,000,000.' },
-  { term: 'Forecast', meaning: 'Siraat’s estimate of the final cost: what is already spent plus the work still to be done at current prices.' },
-  { term: 'Today’s rate', meaning: 'The latest market price recorded in Siraat. Your own rates may differ by supplier, city and quantity.' },
-];
-
 function confidenceWords(score: number): string {
   if (score >= 0.75) return 'High';
   if (score >= 0.5) return 'Medium';
@@ -145,8 +130,7 @@ export default function ProjectPrintReport({
   const forecastPct = fc && fc.forecast_total > 0 ? Math.min(100, Math.round((fc.spent_total / fc.forecast_total) * 100)) : null;
   const remaining = fc ? Math.max(fc.forecast_total - fc.spent_total, 0) : null;
   const boughtLines = (boq?.lines ?? []).filter((l) => l.bought_quantity > 0 || l.spent > 0);
-  const paymentCount = project.sections.reduce((n, s) => n + s.expenses.length, 0);
-
+  
   return (
     <div className="rp">
       <style>{REPORT_CSS}</style>
@@ -167,16 +151,6 @@ export default function ProjectPrintReport({
               : ''}
         </div>
       </header>
-
-      <section className="rp-box rp-howto">
-        <h2>How to read this report</h2>
-        <ol>
-          <li><b>Your money at a glance</b>: how much is spent{fc ? ', and what the whole house may cost' : ''}.</li>
-          {byGroup.length > 0 && <li><b>Where your money went</b>: the main parts of the house and their share.</li>}
-          {boughtLines.length > 0 && <li><b>What you bought</b>: materials, with the price you paid compared to today’s market rate.</li>}
-          <li><b>Every payment</b>: each payment listed part by part, so you can match it with your bills.</li>
-        </ol>
-      </section>
 
       <section className="rp-section">
         <h2>1. Your money at a glance</h2>
@@ -216,18 +190,11 @@ export default function ProjectPrintReport({
             area) is added in Siraat.
           </p>
         )}
-        {project.whatsapp_activity.confirmed_count > 0 && (
-          <p className="rp-small">
-            {project.whatsapp_activity.confirmed_count} payments ({pkr(project.whatsapp_activity.total_amount)}) were recorded
-            through WhatsApp.
-          </p>
-        )}
       </section>
 
       {byGroup.length > 0 && (
         <section className="rp-section">
           <h2>2. Where your money went</h2>
-          <p className="rp-plain">A house is built in parts. This shows how much each part has taken so far.</p>
           <table className="rp-table">
             <thead>
               <tr>
@@ -257,22 +224,13 @@ export default function ProjectPrintReport({
               })}
             </tbody>
           </table>
-          {fc && (
-            <p className="rp-small">
-              “Work done” is the share of that part of the house that is finished, as entered in Siraat. “Expected total” is what
-              is already spent plus what the remaining work is expected to cost at current prices.
-            </p>
-          )}
         </section>
       )}
 
       {boughtLines.length > 0 && (
         <section className="rp-section">
           <h2>3. What you bought</h2>
-          <p className="rp-plain">
-            Materials and labour bought so far. “Today’s rate” is the latest market price Siraat has. A difference does not mean
-            something is wrong: prices change daily and differ by supplier, quantity and delivery.
-          </p>
+          <p className="rp-small">“Today’s rate” is the latest market price Siraat has. Prices differ by supplier and day.</p>
           <table className="rp-table">
             <thead>
               <tr>
@@ -312,11 +270,7 @@ export default function ProjectPrintReport({
       )}
 
       <section className="rp-section">
-        <h2>{boughtLines.length > 0 ? '4' : '3'}. Every payment, part by part</h2>
-        <p className="rp-plain">
-          {paymentCount} payments, largest part first. Keep your bills and receipts with this report. “Bill on file” means a photo
-          of the bill is saved in Siraat.
-        </p>
+        <h2>{boughtLines.length > 0 ? '4' : '3'}. Every payment</h2>
         {sections.length === 0 && <p className="rp-plain">No payments recorded yet.</p>}
         {sections.map((s) => (
           <div key={s.id} className="rp-pay">
@@ -365,36 +319,11 @@ export default function ProjectPrintReport({
         </div>
       </section>
 
-      <section className="rp-section rp-glossary">
-        <h2>Words explained</h2>
-        <dl>
-          {GLOSSARY.map((g) => (
-            <div key={g.term}>
-              <dt>{g.term}</dt>
-              <dd>{g.meaning}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <section className="rp-box rp-notice">
-        <h2>Please read</h2>
-        <ul>
-          <li>This report is information to help you understand your project. It is not financial, legal or engineering advice.</li>
-          <li>
-            The expected final cost is an estimate, not a quote. It is based on a completed house of similar size and market rates
-            Siraat has recorded, and it changes as real payments and prices are added.
-            {fc ? ` How closely it may match the real cost: ${confidenceWords(fc.confidence_score)} (${Math.round(fc.confidence_score * 100)}%).` : ''}
-            {fc?.is_stale ? ' Some reference prices are old, so treat the estimate with extra care.' : ''}
-          </li>
-          <li>Payment amounts come from what you or your team recorded. Please check them against your bills.</li>
-          <li>Siraat does not take responsibility for decisions made using this report. Confirm important decisions with your contractor, architect or engineer.</li>
-          {fc?.affiliation_disclosure && <li>{fc.affiliation_disclosure}</li>}
-          {boq?.affiliation_disclosure && boq.affiliation_disclosure !== fc?.affiliation_disclosure && (
-            <li>{boq.affiliation_disclosure}</li>
-          )}
-        </ul>
-      </section>
+      <p className="rp-disclaimer">
+        This report is for your information only. The expected cost is an estimate, not a quote{fc ? ` (confidence: ${confidenceWords(fc.confidence_score)})` : ''}. Please check amounts against your bills. Siraat does not take responsibility for decisions made from this report.
+        {fc?.affiliation_disclosure ? ` ${fc.affiliation_disclosure}` : ''}
+        {boq?.affiliation_disclosure && boq.affiliation_disclosure !== fc?.affiliation_disclosure ? ` ${boq.affiliation_disclosure}` : ''}
+      </p>
 
       <footer className="rp-foot">Prepared by Siraat · siraat-frontend.vercel.app · {today}</footer>
     </div>
@@ -407,7 +336,7 @@ const REPORT_CSS = `
   .rp { display: block !important; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color: #111; font-size: 12px; line-height: 1.45; }
   .rp * { box-sizing: border-box; }
   .rp h1, .rp h2 { margin: 0; }
-  .rp-head { border-bottom: 3px solid #111; padding-bottom: 10px; margin-bottom: 14px; }
+  .rp-head { border-bottom: 4px solid #0f766e; padding-bottom: 10px; margin-bottom: 14px; }
   .rp-brand { display: flex; align-items: baseline; gap: 10px; }
   .rp-logo { font-size: 20px; font-weight: 900; letter-spacing: 0.18em; }
   .rp-tag { font-size: 10px; color: #555; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -416,40 +345,35 @@ const REPORT_CSS = `
   .rp-meta { font-size: 11px; color: #555; margin-top: 4px; }
   .rp-box { border: 1px solid #ccc; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; background: #f7f7f7; break-inside: avoid; }
   .rp-box h2 { font-size: 13px; margin-bottom: 4px; }
-  .rp-howto ol, .rp-notice ul { margin: 4px 0 0; padding-left: 18px; }
-  .rp-howto li, .rp-notice li { margin-bottom: 3px; }
-  .rp-notice { background: #fffbeb; border-color: #e5c97a; }
   .rp-section { margin-bottom: 18px; }
-  .rp-section > h2 { font-size: 16px; font-weight: 800; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #ddd; break-after: avoid; }
+  .rp-section h2 { font-size: 16px; font-weight: 800; color: #0f766e; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #bbf7d0; break-after: avoid; }
   .rp-plain { font-size: 12px; margin: 6px 0; }
   .rp-small { font-size: 10px; color: #666; margin-top: 2px; }
   .rp-cards { display: flex; gap: 8px; margin: 8px 0; }
   .rp-card { flex: 1; border: 1px solid #ccc; border-radius: 6px; padding: 10px 12px; break-inside: avoid; }
-  .rp-card-main { background: #111; color: #fff; border-color: #111; }
-  .rp-card-main .rp-card-sub { color: #ddd; }
+  .rp-card-main { background: #0f766e; color: #fff; border-color: #0f766e; }
+  .rp-card:not(.rp-card-main) { background: #f0fdf4; border-color: #bbf7d0; }
+  .rp-card-main .rp-card-sub { color: #d1fae5; }
   .rp-card-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.8; }
   .rp-card-value { font-size: 17px; font-weight: 800; margin-top: 2px; white-space: nowrap; }
   .rp-card-sub { font-size: 11px; color: #555; }
-  .rp-bar { height: 10px; border-radius: 5px; background: #e5e5e5; overflow: hidden; margin: 8px 0 2px; }
-  .rp-bar-fill { height: 100%; background: #111; }
+  .rp-bar { height: 10px; border-radius: 5px; background: #dcfce7; overflow: hidden; margin: 8px 0 2px; }
+  .rp-bar-fill { height: 100%; background: #16a34a; }
   .rp-minibar { height: 4px; background: #e5e5e5; border-radius: 2px; margin-top: 4px; max-width: 220px; }
-  .rp-minibar > div { height: 100%; background: #555; border-radius: 2px; }
+  .rp-minibar div { height: 100%; background: #16a34a; border-radius: 2px; }
   .rp-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 6px; }
-  .rp-table th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: #555; border-bottom: 1.5px solid #111; padding: 4px 6px 4px 0; }
+  .rp-table th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: #0f766e; border-bottom: 1.5px solid #0f766e; padding: 4px 6px 4px 0; }
   .rp-table td { padding: 5px 6px 5px 0; border-bottom: 1px solid #e3e3e3; vertical-align: top; }
   .rp-table tr { break-inside: avoid; }
   .rp-table thead { display: table-header-group; }
   .rp-num { text-align: right !important; white-space: nowrap; padding-right: 0 !important; padding-left: 6px !important; }
   .rp-pay { margin-top: 12px; }
-  .rp-pay-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; background: #f1f1f1; border-radius: 4px; padding: 6px 10px; break-after: avoid; }
+  .rp-pay-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; background: #ecfdf5; border-left: 4px solid #16a34a; border-radius: 4px; padding: 6px 10px; break-after: avoid; }
   .rp-pay-name { font-size: 13px; font-weight: 800; }
   .rp-pay-total { font-size: 13px; font-weight: 800; text-align: right; white-space: nowrap; }
   .rp-table-tight td { padding: 4px 6px 4px 0; }
-  .rp-grand { display: flex; justify-content: space-between; margin-top: 14px; padding: 8px 10px; background: #111; color: #fff; border-radius: 4px; font-size: 13px; font-weight: 800; break-inside: avoid; }
-  .rp-glossary { break-inside: avoid; }
-  .rp-glossary dl { margin: 6px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
-  .rp-glossary dt { font-weight: 700; }
-  .rp-glossary dd { margin: 0; color: #444; font-size: 11px; }
+  .rp-grand { display: flex; justify-content: space-between; margin-top: 14px; padding: 8px 10px; background: #0f766e; color: #fff; border-radius: 4px; font-size: 13px; font-weight: 800; break-inside: avoid; }
+  .rp-disclaimer { font-size: 10px; color: #555; margin: 14px 0 0; }
   .rp-foot { margin-top: 10px; padding-top: 6px; border-top: 1px solid #ccc; font-size: 10px; color: #666; text-align: center; }
   main { padding: 0 !important; min-height: 0 !important; display: block !important; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
